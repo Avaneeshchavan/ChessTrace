@@ -3,9 +3,46 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { Chess } from 'chess.js';
 import { archive, archivePath } from '../src/config/broadcast.js';
 
 const path = new URL('../../data/Lichess-2026-Jan-Nov.ctdb', import.meta.url);
+const directory = 276, entries = directory + 65537 * 4, rowSize = 14;
+
+// The per-position cap can hide short games entirely. Reserve a slot at
+// their final position, taking only a slot whose game still has other hits.
+function ensureCoverage(file, records) {
+  const counts = new Map();
+  for (let i = entries; i < records; i += rowSize) {
+    const offset = file.readUInt32BE(i + 9);
+    counts.set(offset, (counts.get(offset) || 0) + 1);
+  }
+  for (let start = records; start < file.length; start += file.readUInt16BE(start) + 2) {
+    const offset = start - records;
+    if (counts.has(offset)) continue;
+    const end = start + 2 + file.readUInt16BE(start);
+    const chess = new Chess();
+    chess.loadPgn(JSON.parse(file.toString('utf8', start + 2, end))[6]);
+    const [layout, turn, rights] = chess.fen().split(' ');
+    const key = createHash('sha256').update(layout).digest();
+    const state = [...'KQkq'].reduce((n, flag, bit) => rights.includes(flag) ? n | (2 << bit) : n, Number(turn === 'b'));
+    const bucket = directory + key.readUInt16BE(0) * 4;
+    const first = entries + file.readUInt32BE(bucket) * rowSize;
+    const last = entries + file.readUInt32BE(bucket + 4) * rowSize;
+    for (let i = last - rowSize; i >= first; i -= rowSize) {
+      if (file[i + 8] !== state || file.readBigUInt64BE(i) !== key.readBigUInt64BE()) continue;
+      const previous = file.readUInt32BE(i + 9);
+      if (counts.get(previous) < 2) continue;
+      file.writeUInt32BE(offset, i + 9);
+      file.writeUInt8(chess.history().length, i + 13);
+      counts.set(previous, counts.get(previous) - 1);
+      counts.set(offset, 1);
+      break;
+    }
+    if (!counts.has(offset)) throw new Error('No searchable position for broadcast game at ' + offset);
+  }
+  if (counts.size !== archive.games) throw new Error('Broadcast game count mismatch');
+}
 
 async function source() {
   if (existsSync(path)) return readFile(path);
@@ -26,8 +63,8 @@ if (!file) {
   }
   const dir = 'dist' + archivePath;
   await mkdir(dir, { recursive: true });
-  const directory = 276, entries = directory + 65537 * 4, rowSize = 14;
   const records = entries + file.readUInt32BE(16) * rowSize;
+  ensureCoverage(file, records);
   // Group 16 adjacent hash buckets. One request gets the local offsets and rows.
   for (let i = 0; i < 4096; i++) {
     const offsets = Buffer.alloc(17 * 4);

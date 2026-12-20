@@ -36,4 +36,6 @@ The localLibrary settings in [storage.js](../api-server/config/storage.js) contr
 
 ## What a result means
 
+The published index keeps at least one searchable position per game. The original 100-replay cap omitted 406 short games from all results. During the build, each takes a slot at its final position from a game that still has other searchable positions. The build fails if any game remains unreachable. The underlying release file and the number of results per position stay unchanged.
+
 The file begins with counts and attribution, followed by a directory for 65,536 buckets, sorted 14-byte entries and length-prefixed game records. Each entry stores a layout fingerprint, turn and castling flags, record offset and half-move. The browser checks the actual PGN against the indexed position before displaying a result. When no exact match exists it can show the same layout with different rights or turn. Like the server, this ignores move counters and en passant. Results count retained replays, not every occurrence. A match demonstrates a possible history. A miss does not establish that a position never happened.
