@@ -30,6 +30,13 @@ try {
     await replay.getByText('1. e4').waitFor();
     await replay.getByRole('button', { name: 'Next move' }).click();
     await replay.getByText('1… e5').waitFor();
+    await replay.getByRole('button', { name: 'Go to matched position' }).click();
+    await replay.getByRole('button', { name: 'Play from start' }).click();
+    await replay.getByText('Starting position', { exact: true }).waitFor();
+    await replay.getByText('1. e4', { exact: true }).waitFor();
+    assert.equal(await replay.getByRole('button', { name: 'Go to matched position' }).isDisabled(), true);
+    await replay.getByRole('button', { name: 'Next move' }).click();
+    await replay.getByText('1… e5').waitFor();
     await page.getByText('Three example replays').waitFor();
     assert.equal(backendRequests, 0);
     await capture('walkthrough');

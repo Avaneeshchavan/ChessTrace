@@ -15,7 +15,8 @@ import { sampleBoard, sampleFen, sampleMatches } from '../data/guidedSample';
 function replayRecord(match) {
   const game = match.game ?? match;
   return { id: match.id, gameId: match.gameId ?? game.id, halfMove: match.halfMove,
-    whiteName: game.whiteName, blackName: game.blackName, pgn: match.replayPgn };
+    whiteName: game.whiteName, blackName: game.blackName, pgn: match.replayPgn || game.pgn,
+    fenCore: match.fenCore };
 }
 
 export default function OriginLens({ sample = false }) {

@@ -32,3 +32,5 @@ Defer large corpus imports until measured coverage justifies them. Never present
 ## Resume here
 
 Baseline verified locally at the merge tree. Client 9/9, API 41/41 including disposable PostgreSQL 17 and pgvector, vision endpoint 6/6 and two synthetic pipeline boards passed. Vite build and offline deployment checks passed. The guest walkthrough and upload recovery passed in Chromium at both widths with fixture backends. Full lint reported existing warnings. Hosted state and performance are **not measured**.
+
+**R4 verified locally** — shared replay now follows the recorded game to its indexed move, reuses embedded game data and checks the returned position key when available. Chromium at 390/1280 px passed play, pause, resume, stop, step, jump, ledger navigation, corrupted key rejection and fallback fetching. The local sample made zero backend requests. Twin Game passed five scenarios across both storage layouts. Run `npm run build --prefix client-ui` then `node scripts/verify-r2.mjs` with Playwright available. Use only a disposable migrated loopback database for `scripts/verify-twin-game.mjs` and `scripts/verify-puzzle-play.mjs`.

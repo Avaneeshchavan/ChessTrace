@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { parsePgnComment } from '../../utils/pgnComment';
 
 function annotation(move) {
@@ -9,6 +10,19 @@ function annotation(move) {
 }
 
 export function MoveLedger({ moves, ply = moves.length, onSelect, comments, heading: Heading = 'h3' }) {
+  const list = useRef(null);
+  const current = useRef(null);
+  useEffect(() => {
+    if (!onSelect) return;
+    if (!ply) {
+      list.current.scrollTop = 0;
+    } else if (current.current) {
+      const area = list.current.getBoundingClientRect();
+      const step = current.current.getBoundingClientRect();
+      if (step.top < area.top) list.current.scrollTop += step.top - area.top;
+      if (step.bottom > area.bottom) list.current.scrollTop += step.bottom - area.bottom;
+    }
+  }, [ply, onSelect]);
   const rows = new Map();
   for (const [index, move] of moves.entries()) {
     const number = move.before.split(' ')[5];
@@ -23,7 +37,7 @@ export function MoveLedger({ moves, ply = moves.length, onSelect, comments, head
     const note = annotation(move);
     const text = <>{move.san}{note && <span className="ml-1.5 text-xs text-accent">{note}</span>}</>;
     return onSelect
-      ? <button type="button" aria-current={ply === index ? 'step' : undefined} onClick={() => onSelect(index)}>{text}</button>
+      ? <button type="button" ref={ply === index ? current : null} aria-current={ply === index ? 'step' : undefined} onClick={() => onSelect(index)}>{text}</button>
       : <span>{text}</span>;
   }
 
@@ -34,7 +48,7 @@ export function MoveLedger({ moves, ply = moves.length, onSelect, comments, head
       <div className="px-3 py-2">
         <Heading className="text-sm font-semibold">Move list</Heading>
       </div>
-      <div className="move-ledger font-mono text-xs">
+      <div ref={list} className="move-ledger font-mono text-xs">
         {rows.size ? [...rows.values()].map(row => (
           <div className="move-ledger-row" key={row.number}>
             <span className="text-slate-500">{row.number}.</span>{cell(row.w)}{cell(row.b)}
