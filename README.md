@@ -2,7 +2,7 @@
 
 ChessTrace is a chess study app that connects a position on your screen to games you can replay. Upload a board screenshot, correct the detected pieces and game state, then search for the same position or a structurally similar one. Open a match at the relevant move to see how the game continued.
 
-[Open ChessTrace](https://chesstrace.vercel.app) · [Sprint status](docs/STATUS.md)
+[Open ChessTrace](https://chesstrace.vercel.app) · [Current plan and verification](docs/ROADMAP.md) · [Earlier sprints](docs/STATUS.md)
 
 ![ChessTrace home page with the interactive Opera Game preview](docs/m8/screenshots/1280-landing.webp)
 
