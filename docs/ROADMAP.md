@@ -31,7 +31,18 @@ Defer large corpus imports until measured coverage justifies them. Never present
 
 ## Resume here
 
-Current local branch `codex/r6-coverage-check` includes R4 (`69fbe7c`) and R5 (`3a97935`). No pushes or deployments. [GitHub CI](https://github.com/Avaneeshchavan/ChessTrace/actions/runs/44124495062) and both Vercel commit statuses succeeded for the earlier main commit. The active client, API, scanner and database migration state were not independently verified.
+Current local branch `codex/r6-local-broadcast-library` includes R4, R5, the R6 baseline, small-board recognition (`73dbcb4`), local archive builder (`0ec948e`) and search (`5ca2c70`). No pushes or deployments. [GitHub CI](https://github.com/Avaneeshchavan/ChessTrace/actions/runs/44124495062) and both Vercel commit statuses succeeded for the earlier main commit. The active hosted client, API, scanner and database migration state were not independently verified.
+
+**R6 library verified locally** — see [instructions and scope](LOCAL_LIBRARY.md). Both files are ignored under `data/`. The smaller file overlaps the larger one. Do not add their counts. The hosted corpus is unchanged.
+
+| File | Profile | Unique move sequences | Distinct indexed positions | Bytes |
+| --- | --- | ---: | ---: | ---: |
+| Lichess-2026-Jan-Nov.ctdb | scale | 336,935 | 23,745,229 | 615,126,248 |
+| Lichess-2026-Jul-Sep.ctdb | mvp | 110,260 | 7,810,306 | 198,561,518 |
+
+All 11 official SHA-256 checks passed. Of 368,968 PGN records, the builder skipped 28,240 and deduplicated 3,793. The larger file retained 26,328,315 replay links. All 40 July positions below are now in scope and returned exact verified replays. All 100 evenly sampled links and 100 e4 replays passed on the large file. The Cases regression remained 15/15 on the existing private set.
+
+Local Chromium at 1280×800 and 390×844 passed file selection, pagination, replay, corrected metadata, layout-only fallback, corrupt file rejection, Sandbox FEN and empty results. The sample used zero API or scanner requests. Client 13/13, production build, offline release gate, R2 walkthrough, changed-file lint and API 40/40 available tests passed. Scratch pgvector was skipped on this run. Physical devices and other browsers are **not measured**.
 
 **Next — R6 real screenshots.** The [held-out set](../vision-engine/tests/eval/README.md) is empty. The 15 Cases examples were already used in development. Keep original images and labels private. Before release, also review the provenance of the pre-existing tracked `Test.png` and `vision-engine/tests/real_test.png`. Their origin is uncertain.
 
