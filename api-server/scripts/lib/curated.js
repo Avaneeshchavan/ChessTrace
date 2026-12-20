@@ -128,4 +128,4 @@ async function finishIndex(db, maxDbBytes) {
   return { ...result, seconds: (performance.now() - started) / 1000 };
 }
 
-module.exports = { acceptsBroadcast, loadCurated, finishIndex };
+module.exports = { acceptsBroadcast, sourceGames, loadCurated, finishIndex };
