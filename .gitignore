@@ -64,3 +64,7 @@ pnpm-debug.log*
 /vision-engine/tests/eval/manifest.csv
 
 /data/raw/
+
+# Generated on-device libraries (large, locally rebuilt)
+*.ctdb
+/data/.ctdb-*/
