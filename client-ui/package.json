@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-archive.mjs",
     "lint": "oxlint",
     "test": "node --test src/config/serviceRequest.test.js src/utils/pgnComment.test.js src/utils/boardCrop.test.js src/utils/sandboxPosition.test.js src/utils/gameLibrary.test.js",
     "preview": "vite preview"

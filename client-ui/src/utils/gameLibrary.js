@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { archive, archivePath } from '../config/broadcast.js';
 
 // CTDB0001 is produced by scripts/build-library.py. Only read the matching
 // bucket and its game records, even when the library is hundreds of MB.
@@ -8,7 +9,7 @@ const entrySize = 14;
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 function check(valid) {
-  if (!valid) throw new Error('Invalid or incomplete ChessTrace library. Choose another .ctdb file.');
+  if (!valid) throw new Error('Invalid or incomplete ChessTrace archive.');
 }
 
 async function read(file, offset, bytes) {
@@ -27,11 +28,9 @@ export async function openLibrary(file) {
   return { file, games, positions, entries, gamesStart };
 }
 
-async function loadGame({ file, gamesStart }, reference, layout) {
+async function loadGame(readRecord, reference, layout) {
   const { offset, halfMove, state } = reference;
-  const start = gamesStart + offset;
-  const length = (await read(file, start, 2)).getUint16(0);
-  const record = JSON.parse(decoder.decode(await read(file, start + 2, length)));
+  const record = JSON.parse(decoder.decode(await readRecord(offset)));
   check(Array.isArray(record) && record.length === 7 && record.every(field => typeof field === 'string'));
   const [whiteName, blackName, event, date, result, source, pgn] = record;
   check(source.startsWith('https://lichess.org/broadcast/') && halfMove > 0 && pgn.length <= 12000);
@@ -45,16 +44,11 @@ async function loadGame({ file, gamesStart }, reference, layout) {
   return { id: offset, whiteName, blackName, event, date, result, source, pgn, halfMove, fenCore };
 }
 
-export async function searchLibrary(library, fen) {
-  const { file, entries } = library;
+async function search(fen, readBucket, readRecord) {
   const [layout, turn, rights] = fen.split(' ');
   if (!globalThis.crypto?.subtle) throw new Error('Open ChessTrace on localhost or HTTPS to search a library.');
   const hash = new DataView(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(layout)));
-  const directory = await read(file, header + hash.getUint16(0) * 4, 8);
-  const start = directory.getUint32(0);
-  const end = directory.getUint32(4);
-  check(start <= end && end <= entries && end - start <= 65536);
-  const bucket = await read(file, indexStart + start * entrySize, (end - start) * entrySize);
+  const bucket = await readBucket(hash.getUint16(0));
   const wanted = [...'KQkq'].reduce((state, flag, i) => rights.includes(flag) ? state | (2 << i) : state, Number(turn === 'b'));
   const exact = [], broader = [];
   for (let i = 0; i < bucket.byteLength; i += entrySize) {
@@ -69,7 +63,61 @@ export async function searchLibrary(library, fen) {
   return {
     exact: exact.length > 0,
     count: references.size,
-    load: async (from, limit) => Promise.all(Array.from(references.values()).slice(from, from + limit)
-      .map(row => loadGame(library, row, layout))),
+    load: async (from, limit, signal) => Promise.all(Array.from(references.values()).slice(from, from + limit)
+      .map(row => loadGame(offset => readRecord(offset, signal), row, layout))),
   };
+}
+
+export function searchLibrary({ file, entries, gamesStart }, fen) {
+  return search(fen, async prefix => {
+    const directory = await read(file, header + prefix * 4, 8);
+    const start = directory.getUint32(0), end = directory.getUint32(4);
+    check(start <= end && end <= entries && end - start <= 65536);
+    return read(file, indexStart + start * entrySize, (end - start) * entrySize);
+  }, async offset => {
+    const start = gamesStart + offset;
+    const length = (await read(file, start, 2)).getUint16(0);
+    return read(file, start + 2, length);
+  });
+}
+
+async function block(name, signal) {
+  const response = await fetch(archivePath + '/' + name + '.bin', { signal });
+  check(response.ok && !response.headers.get('content-type')?.includes('text/html'));
+  return response.arrayBuffer();
+}
+
+export async function searchBroadcasts(fen, signal) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(6500)]);
+  // A page of games often shares one block. Keep requests scoped to a
+  // single page so retrying a failed page starts with a fresh signal.
+  const pages = new WeakMap();
+  function gameBlock(index, pageSignal) {
+    if (!pages.has(pageSignal)) pages.set(pageSignal, new Map());
+    const pending = pages.get(pageSignal);
+    if (!pending.has(index)) pending.set(index, block('g' + index, pageSignal));
+    return pending.get(index);
+  }
+  const matches = await search(fen, async prefix => {
+    const bytes = await block('i' + (prefix >> 4), deadline);
+    const directory = new DataView(bytes, (prefix & 15) * 4, 8);
+    const start = directory.getUint32(0), end = directory.getUint32(4);
+    return new DataView(bytes, 68 + start * entrySize, (end - start) * entrySize);
+  }, async (offset, pageSignal) => {
+    const index = Math.floor(offset / archive.blockBytes);
+    const within = offset % archive.blockBytes;
+    let bytes = new Uint8Array(await gameBlock(index, pageSignal));
+    if (within + 2 > bytes.length || within + 2 + new DataView(bytes.buffer).getUint16(within) > bytes.length) {
+      const next = new Uint8Array(await gameBlock(index + 1, pageSignal));
+      const joined = new Uint8Array(bytes.length + next.length);
+      joined.set(bytes);
+      joined.set(next, bytes.length);
+      bytes = joined;
+    }
+    const length = new DataView(bytes.buffer).getUint16(within);
+    return new DataView(bytes.buffer, within + 2, length);
+  });
+  if (!matches.count) return null;
+  const first = await matches.load(0, 5, deadline);
+  return { ...matches, first, corpusGames: archive.games, matchType: 'broadcast' };
 }

@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { ScreenshotReview } from '../components/Board/ScreenshotReview';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { SimilarPositions } from '../components/Board/SimilarPositions';
-import { GameLibrary } from '../components/Board/GameLibrary';
+import { BroadcastResults } from '../components/Board/GameLibrary';
+import { searchBroadcasts } from '../utils/gameLibrary';
 import { MoveLedger } from '../components/Board/MoveLedger';
 import { Board } from '../components/Board/Board';
 import { EnginePanel } from '../components/EnginePanel/EnginePanel';
@@ -59,13 +60,20 @@ export default function Sandbox() {
   }
 
   async function search() {
-    if (position.error || !token) return;
+    if (position.error) return;
     const controller = new AbortController();
     request.current?.abort();
     request.current = controller;
     setSearching(true);
     setSearchError('');
     try {
+      const broadcast = await searchBroadcasts(position.fen, controller.signal).catch(() => null);
+      if (controller.signal.aborted) return;
+      if (broadcast) {
+        setResult(broadcast);
+        return;
+      }
+      if (!token) throw new Error('No broadcast replay available. Sign in to search similar positions.');
       const response = await fetchService(API_BASE_URL, `/api/search?fen=${encodeURIComponent(position.fen)}`, { signal: controller.signal });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not search the database.');
@@ -101,17 +109,13 @@ export default function Sandbox() {
               interactive={!position.error} turnColor={position.chess?.turn() === 'b' ? 'black' : 'white'} viewOnly />
           </div>
           {moveError && <p role="status" className="text-sm text-red-700">{moveError}</p>}
-          <button type="button" onClick={search} disabled={!token || !online || !!position.error || searching}
+          <button type="button" onClick={search} disabled={!online || !!position.error || searching}
             className="ct-button">
             {searching ? 'Searching…' : 'Find matching games'}
           </button>
-          {!online && <p className="text-sm text-slate-500">Use a local library to search offline.</p>}
-          <details className="ct-panel p-3">
-            <summary className="cursor-pointer text-sm font-semibold">Local library</summary>
-            <GameLibrary fen={position.error ? null : position.fen} />
-          </details>
+          {!online && <p className="text-sm text-slate-500">Connect to search the games archive.</p>}
           {searchError && <p role="alert" className="text-sm text-red-700">{searchError}</p>}
-          {result && <p role="status" className="text-sm">{result.matchType === 'exact' && Number.isInteger(result.matchingGameCount)
+          {result?.matchType === 'broadcast' ? <BroadcastResults key={position.fen} matches={result} /> : result && <p role="status" className="text-sm">{result.matchType === 'exact' && Number.isInteger(result.matchingGameCount)
             ? `${result.matchingGameCount.toLocaleString()} matching games · ${result.replayCount.toLocaleString()} replays available`
             : `${result.replayCount ?? result.matches.length} replays returned`}.</p>}
         </section>

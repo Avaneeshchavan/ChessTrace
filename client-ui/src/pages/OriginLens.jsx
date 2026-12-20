@@ -3,7 +3,8 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Upload, AlertTriangle, Search, Loader2, ArrowUpRight, Camera } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { GameReplay } from '../components/Board/GameReplay';
-import { GameLibrary } from '../components/Board/GameLibrary';
+import { BroadcastResults } from '../components/Board/GameLibrary';
+import { searchBroadcasts } from '../utils/gameLibrary';
 import { BoardCrop } from '../components/Board/BoardCrop';
 import { ScreenshotReview } from '../components/Board/ScreenshotReview';
 import { useOnline } from '../hooks/useOnline';
@@ -30,12 +31,10 @@ export default function OriginLens({ sample = false }) {
   const lastUpload = useRef(null);
   const [proposal, setProposal] = useState(null);
   const [manualFen, setManualFen] = useState(null);
-  const [libraryFen, setLibraryFen] = useState(null);
   // Pipeline states
   const [phase, setPhase] = useState(sample ? 'done' : 'idle');
   const [dragOver, setDragOver] = useState(false);
   const [params, setParams] = useSearchParams();
-  const [local, setLocal] = useState(() => params.get("library") === "1");
   const fileRef = useRef(null);
   const cameraRef = useRef(null);
   const requestRef = useRef(null);
@@ -135,7 +134,6 @@ export default function OriginLens({ sample = false }) {
   }, [params, setParams, scanFile]);
 
   const searchPosition = useCallback(async (fen, replayFirst = false, broader = false) => {
-    setLocal(false);
     requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
@@ -144,6 +142,13 @@ export default function OriginLens({ sample = false }) {
     setReplay(null);
     setPhase('searching');
     try {
+      const broadcast = await searchBroadcasts(fen, request.signal).catch(() => null);
+      if (request.signal.aborted) return;
+      if (broadcast) {
+        setSearchResult({ ...broadcast, replayFirst: replayFirst && broadcast.exact });
+        setPhase('done');
+        return;
+      }
       const path = broader ? '/api/search/placement?' + new URLSearchParams({ placement: fen.split(' ')[0] })
         : '/api/search?' + new URLSearchParams({ fen, includeCorpusCount: '1' });
       const searchRes = await fetchService(API_URL, path, { signal: request.signal });
@@ -357,24 +362,20 @@ export default function OriginLens({ sample = false }) {
                 </div>;
               })}
               <ScreenshotReview key={walkthrough ? 'walkthrough' : previewUrl} result={visionResult} searching={phase === 'searching'} offline={!online} onSearch={searchPosition} onEdit={clearSearch}
-                knownMetadata={walkthrough || (sample && visionResult.fen === sampleFen)} onPositionChange={setManualFen}
-                onLibraryFen={setLibraryFen} local={local} />
+                knownMetadata={walkthrough || (sample && visionResult.fen === sampleFen)} onPositionChange={setManualFen} />
             </>
           )}
         </section>
 
         <aside id="matching-games" className="ct-panel lens-lineage scroll-mt-20" aria-label="Matching games">
           <h2>Matching games</h2>
-          <div role="group" aria-label="Game source" className="my-3 flex flex-wrap gap-2">
-            <button type="button" aria-pressed={!local} className={local ? 'ct-quiet' : 'ct-button'} onClick={() => setLocal(false)}>ChessTrace</button>
-            <button type="button" aria-pressed={local} className={local ? 'ct-button' : 'ct-quiet'} onClick={() => setLocal(true)}>Local library</button>
-          </div>
-          <div hidden={!local}><GameLibrary fen={local && visionResult && phase !== 'crop' && manualFen === libraryFen ? libraryFen : null} /></div>
-          {!local && (phase === 'searching' ? (
+          {phase === 'searching' ? (
             <div role="status" className="space-y-3 pt-4">
               <span className="sr-only">Searching the game database.</span>
               {[0, 1, 2].map(row => <div className="ct-skeleton h-12" key={row} />)}
             </div>
+          ) : searchResult?.matchType === 'broadcast' ? (
+            <BroadcastResults matches={searchResult} replayFirst={searchResult.replayFirst} />
           ) : searchResult ? (
             <>
               {walkthrough && searchResult === sampleMatches && <p className="mt-2 text-sm">Three example replays</p>}
@@ -423,7 +424,7 @@ export default function OriginLens({ sample = false }) {
               <Search size={21} className="mb-3 text-accent" aria-hidden="true" />
               <p className="text-sm">{visionResult ? 'Review the detected board and search to find matches.' : 'Upload a board screenshot to start tracing a position.'}</p>
             </div>
-          ))}
+          )}
         </aside>
       </div>
     </main>
