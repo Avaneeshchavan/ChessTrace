@@ -5,4 +5,4 @@ export const archive = {
   release: 'broadcast-2026-11-v1',
   blockBytes: 65536,
 };
-export const archivePath = '/broadcast/' + archive.sha256.slice(0, 12);
+export const archivePath = '/broadcast/' + archive.sha256.slice(0, 12) + '-v2';
