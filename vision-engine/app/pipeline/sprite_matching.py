@@ -121,14 +121,25 @@ def classify_prepared(sample, theme):
     if baseline < 36:
         return SquareClassification(None, 1 - baseline / 100, False, baseline ** .5)
 
-    errors = reconstruction_errors(detailed_templates(theme), background, residual, baseline)
-    errors = errors.reshape(len(CODES), len(VARIANTS)).min(axis=1)
+    templates = detailed_templates(theme)
+    errors = reconstruction_errors(templates, background, residual, baseline).reshape(len(CODES), -1)
+    variants = errors.argmin(axis=1)
+    errors = errors.min(axis=1)
     best, runner_up = np.argsort(errors)[:2]
     gain = float(np.clip(1 - errors[best] / baseline, 0, 1))
+    margin = float((errors[runner_up] - errors[best]) / baseline)
     if gain < .34:
+        # Resizing and JPEG blur can fade narrow outlines. Retry only a clear
+        # winner at reduced contrast and require review for every recovery.
+        if baseline >= 144 and margin >= .12:
+            index = best * len(VARIANTS) + variants[best]
+            rgb, alpha = templates[:2]
+            sprite = rgb[index] - alpha[index, :, None] * background
+            faded_error = np.mean((residual.reshape(-1, 3) - .65 * sprite) ** 2)
+            if 1 - faded_error / baseline >= .34:
+                return SquareClassification(CODES[best], gain, True, baseline ** .5)
         # Background texture can look non-uniform without fitting any piece.
         return SquareClassification(None, float(np.clip(1 - baseline ** .5 / 30, 0, 1)), False, baseline ** .5)
-    margin = float((errors[runner_up] - errors[best]) / baseline)
     return SquareClassification(CODES[best], gain, margin < .08, baseline ** .5)
 
 

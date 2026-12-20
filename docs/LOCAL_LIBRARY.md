@@ -1,0 +1,39 @@
+# Automatic broadcast search
+
+In Origin Lens, confirm the game state and select **Search this position**. In Sandbox, use **Find matching games**. These controls also work on a laptop. No account or file is required to try the [sample](https://chesstrace.vercel.app/sample).
+
+The browser checks the January–November 2026 archive on demand. A search uses the position fingerprint to request one of 4,096 small indexes. Only the replay blocks for the current page are requested. Each block is shared across results and can be cached by the browser. A failed or missing lookup falls back to the existing API. No archive blocks are in the initial service-worker cache. The offline walkthrough still uses the prepared games.
+
+## Deployment and free limits
+
+Vercel builds download the [licensed release](https://github.com/Avaneeshchavan/ChessTrace/releases/tag/broadcast-2026-11-v1) and check its uncompressed SHA-256 before publishing. The full database stays out of Git and the client bundle. A failed build leaves the last successful deployment in place. Development builds use the matching local file if available. Without that file, set REQUIRE_BROADCAST=1 to test the release download. For a new season, publish a new data release and update the version, counts, size bound and digest. Never replace an old asset in place.
+
+- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) says “Each file included in a release must be under 2 GiB.” The compressed build input is under 400 MiB.
+- [Vercel Hobby](https://vercel.com/docs/plans/hobby) lists “First 100 GB” of fast data transfer, “First 10 GB” of fast origin transfer and “First 1,000,000” CDN requests per month. [Vercel limits](https://vercel.com/docs/limits) allow “45 minutes” per build. This uses static files with no new paid compute. Check the dashboard for remaining shared allowances before load testing.
+- [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) lists “Standard GitHub-hosted runners in public repositories” as free. The workflow guards on repository visibility.
+
+## Where the games come from
+
+The [official Lichess exports](https://database.lichess.org/#broadcasts) state “Broadcast games are released under the Creative Commons Attribution-ShareAlike 4.0 license.” The adapted indexes and main lines carry [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Preserve credits, source URLs, changes and license if sharing. The files retain player and event metadata, result and main line. Comments, variations and duplicate move sequences are removed. The [Lichess changelog](https://lichess.org/page/changelog) says “Opening explorer endpoints have changed and require authentication”. This approach needs no API key, account, database hosting or dedicated lookup API.
+
+Local files include completed standard broadcast games from the regular starting position across ratings and time controls. They are separate from the narrower curated master corpus in PostgreSQL. Only derived search blocks are published in the web build. No production data is modified.
+
+## Rebuild
+
+Use Node 22, zstd and the existing vision virtual environment. Save the official monthly archives in `data/raw/` and compare each input with the [official checksums](https://database.lichess.org/broadcast/sha256sums.txt). Use a clean workspace and a new output filename. A rebuild with different input order, library versions or parameters can change the digest. For example, from the repository root on macOS:
+
+```sh
+(cd data/raw && shasum -a 256 -c ../broadcast-2026.sha256)
+vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2026-Jan-Nov.ctdb data/raw/lichess_db_broadcast_2026-*.pgn.zst --profile scale
+node scripts/verify-library.mjs data/Lichess-2026-Jan-Nov.ctdb
+npm run build --prefix client-ui
+npm run preview --prefix client-ui -- --host localhost
+# In another terminal with Playwright available
+node scripts/verify-broadcast.mjs
+```
+
+The localLibrary settings in [storage.js](../api-server/config/storage.js) control ratings, maximum indexed ply, replay caps and file budgets. Full games remain replayable beyond the indexed portion. Use separate seasonal files for larger archives. The build needs extra temporary disk space and memory to sort the index.
+
+## What a result means
+
+The file begins with counts and attribution, followed by a directory for 65,536 buckets, sorted 14-byte entries and length-prefixed game records. Each entry stores a layout fingerprint, turn and castling flags, record offset and half-move. The browser checks the actual PGN against the indexed position before displaying a result. When no exact match exists it can show the same layout with different rights or turn. Like the server, this ignores move counters and en passant. Results count retained replays, not every occurrence. A match demonstrates a possible history. A miss does not establish that a position never happened.

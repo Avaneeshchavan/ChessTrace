@@ -3,6 +3,8 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Upload, AlertTriangle, Search, Loader2, ArrowUpRight, Camera } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { GameReplay } from '../components/Board/GameReplay';
+import { BroadcastResults } from '../components/Board/GameLibrary';
+import { searchBroadcasts } from '../utils/gameLibrary';
 import { BoardCrop } from '../components/Board/BoardCrop';
 import { ScreenshotReview } from '../components/Board/ScreenshotReview';
 import { useOnline } from '../hooks/useOnline';
@@ -15,7 +17,8 @@ import { sampleBoard, sampleFen, sampleMatches } from '../data/guidedSample';
 function replayRecord(match) {
   const game = match.game ?? match;
   return { id: match.id, gameId: match.gameId ?? game.id, halfMove: match.halfMove,
-    whiteName: game.whiteName, blackName: game.blackName, pgn: match.replayPgn };
+    whiteName: game.whiteName, blackName: game.blackName, pgn: match.replayPgn || game.pgn,
+    fenCore: match.fenCore };
 }
 
 export default function OriginLens({ sample = false }) {
@@ -139,6 +142,13 @@ export default function OriginLens({ sample = false }) {
     setReplay(null);
     setPhase('searching');
     try {
+      const broadcast = await searchBroadcasts(fen, request.signal).catch(() => null);
+      if (request.signal.aborted) return;
+      if (broadcast) {
+        setSearchResult({ ...broadcast, replayFirst: replayFirst && broadcast.exact });
+        setPhase('done');
+        return;
+      }
       const path = broader ? '/api/search/placement?' + new URLSearchParams({ placement: fen.split(' ')[0] })
         : '/api/search?' + new URLSearchParams({ fen, includeCorpusCount: '1' });
       const searchRes = await fetchService(API_URL, path, { signal: request.signal });
@@ -357,13 +367,15 @@ export default function OriginLens({ sample = false }) {
           )}
         </section>
 
-        <aside className="ct-panel lens-lineage" aria-label="Matching games">
+        <aside id="matching-games" className="ct-panel lens-lineage scroll-mt-20" aria-label="Matching games">
           <h2>Matching games</h2>
           {phase === 'searching' ? (
             <div role="status" className="space-y-3 pt-4">
               <span className="sr-only">Searching the game database.</span>
               {[0, 1, 2].map(row => <div className="ct-skeleton h-12" key={row} />)}
             </div>
+          ) : searchResult?.matchType === 'broadcast' ? (
+            <BroadcastResults matches={searchResult} replayFirst={searchResult.replayFirst} />
           ) : searchResult ? (
             <>
               {walkthrough && searchResult === sampleMatches && <p className="mt-2 text-sm">Three example replays</p>}

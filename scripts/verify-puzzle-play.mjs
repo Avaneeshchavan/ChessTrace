@@ -172,6 +172,42 @@ async function run(browser, width) {
     assert.equal(stats.weeks.find(row => row.motif === 'Fork').solved, 1);
     const rating = await prisma.activityLog.findFirst({ where: { userId: user.id, type: 'PUZZLE_REVIEWED', refId: alternate.puzzleId } });
     assert.equal(rating.metadata.quality, 5);
+
+    await page.goto(frontend.origin + '/sample');
+    const practice = page.getByRole('link', { name: 'Create a practice puzzle' });
+    await practice.waitFor();
+    await capture('reviewed-board');
+    await practice.click();
+    const panel = page.getByRole('region', { name: 'Practice puzzle' });
+    await panel.getByLabel('Fork').check();
+    const save = panel.getByRole('button', { name: 'Save to Vault' });
+    await page.locator('#engine-depth').press('Home');
+    await page.waitForFunction(() => document.querySelector('#engine-depth')?.value === '4');
+    await panel.locator('button:enabled').waitFor();
+    await panel.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: resolve(output, width + '-practice-viewport.png'), scale: 'css' });
+    await capture('create-puzzle');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await page.route('**/api/vault', route => route.fulfill({ status: 422, json: { error: 'Save unavailable' } }), { times: 1 });
+    await save.click();
+    await panel.getByRole('alert').waitFor();
+    assert.equal(await panel.getByLabel('Fork').isChecked(), true);
+    await capture('save-error');
+    await save.click();
+    await panel.getByText('Saved to Vault.', { exact: false }).waitFor();
+    await capture('saved-puzzle');
+    const { queue } = await request('/api/vault/review-queue', undefined, token);
+    assert.equal(queue.length, 1);
+    assert.equal(queue[0].fen, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+    assert.equal(queue[0].tags[0].name, 'Fork');
+    const [{ lan }] = queue[0].solution.moves;
+    await panel.getByRole('link', { name: 'Review due puzzles' }).click();
+    await page.getByText('Review 1 of 1').waitFor();
+    await playMove(page, lan.slice(0, 2), lan.slice(2), mobile, 'black');
+    await page.getByText(/is the saved solution/).waitFor();
+    await page.getByRole('button', { name: 'Good' }).click();
+    await page.getByText("You're all caught up!").waitFor();
+    assert.equal((await request('/api/vault/review-queue', undefined, token)).queue.length, 0);
     assert.deepEqual(errors, []);
     results.push({
       viewport: width, alternateMove: alternate.moveUci, savedMove: 'e2e4', centipawnLoss: alternate.evalLoss,

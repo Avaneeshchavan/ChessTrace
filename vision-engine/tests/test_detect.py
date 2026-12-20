@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.main import app, MAX_UPLOAD_BYTES
-from app.pipeline.sprite_matching import prepare_templates, reconstruction_errors
+from app.pipeline.sprite_matching import atlas, classify_prepared, prepare_templates, reconstruction_errors
+from app.pipeline.template_matching import needs_manual_review
 import cv2
 import numpy as np
 
@@ -39,6 +40,17 @@ async def upload(path, payload, query=b""):
 
 
 class DetectTest(unittest.TestCase):
+    def test_faded_piece_needs_review_and_flat_square_stays_empty(self):
+        theme = "chesscom_classic"
+        rgb, alpha = atlas(theme)
+        background = np.array([180, 195, 210], np.float32)
+        faded = .45 * (rgb[4] - alpha[4] * background)
+        result = classify_prepared((background, faded, float(np.mean(faded ** 2))), theme)
+        self.assertEqual(result.piece, "wK")
+        self.assertTrue(needs_manual_review(result))
+        empty = classify_prepared((background, np.zeros_like(faded), 0), theme)
+        self.assertIsNone(empty.piece)
+
     def test_template_distance_matches_rendered_difference(self):
         rng = np.random.default_rng(21)
         alpha = rng.random((5, 3, 3, 1), dtype=np.float32)

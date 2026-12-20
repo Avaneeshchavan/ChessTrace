@@ -88,6 +88,7 @@ export function wakeScanner(url) {
 
 export function serviceHealth(url) {
   if (!services.has(url)) {
+    const loopback = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(url);
     let status = requestDrivenServices.has(url) ? 'awake' : 'checking';
     let lastContact = 0;
     let failureVersion = 0;
@@ -116,7 +117,7 @@ export function serviceHealth(url) {
       const version = failureVersion;
       if (status !== 'error') update('checking');
       pending = (async () => {
-        const deadline = Date.now() + WAKE_TIMEOUT_MS;
+        const deadline = Date.now() + (loopback ? 2500 : WAKE_TIMEOUT_MS);
         do {
           if (!online()) break;
           try {
@@ -131,6 +132,7 @@ export function serviceHealth(url) {
           } catch {
             // A failed probe is evidence only that the service did not respond.
           }
+          if (loopback) break;
           if (!force && Date.now() < deadline) await delay(Math.min(2500, deadline - Date.now()));
         } while (!force && Date.now() < deadline);
         if (version === failureVersion) fail();
@@ -204,6 +206,8 @@ export async function fetchService(url, path, options, {
       return response;
     } catch (error) {
       if (options?.signal?.aborted) throw options.signal.reason;
+      // A failed readiness check already updated health. The request never left.
+      if (error instanceof ServiceUnavailableError) throw error;
       const failure = timeout.aborted ? new ServiceRequestError('timeout')
         : error instanceof ServiceRequestError ? error : new ServiceRequestError(online() ? 'unreachable' : 'offline');
       if (!skipHealth && ['offline', 'timeout', 'unreachable', 'server'].includes(failure.kind)) health.fail();

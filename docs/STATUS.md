@@ -1,5 +1,7 @@
 # ChessTrace status
 
+For current work, start with the [roadmap and verification record](ROADMAP.md). The dated notes below are historical, including migration and release status.
+
 Updated 2026-11-11 on branch `task/blockers`; B2 (1.1–1.4), B3 (2.1–2.3), B4 (3.1–3.3), B5 (4.1–4.4), and B6 (5.1–5.4) are implemented.
 
 ## Verification

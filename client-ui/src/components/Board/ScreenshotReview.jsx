@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { Board } from './Board';
 import { availableCastling, enPassantTargets, initialSquares, reviewPosition, rotateSquares, SQUARES } from '../../utils/screenshotPosition';
 
@@ -8,6 +10,7 @@ const PIECES = {
 };
 
 export function ScreenshotReview({ result, searching, offline, onSearch, onEdit = () => {}, onPositionChange, manual = false, knownMetadata = false }) {
+  const { token } = useAuth();
   const [squares, setSquares] = useState(() => initialSquares(result));
   const [turn, setTurn] = useState(() => result.fen.split(' ')[1] === 'b' ? 'b' : 'w');
   const [rights, setRights] = useState(() => manual || knownMetadata ? result.fen.split(' ')[2] || '-' : '-');
@@ -166,6 +169,9 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
         className="ct-button w-full">
         {manual ? 'Use this position' : searching ? 'Searching…' : 'Search this position'}
       </button>
+      {!manual && token && confirmed && !error && (
+        <Link className="ct-quiet w-full" to="/sandbox" state={{ practiceFen: fen }}>Create a practice puzzle</Link>
+      )}
       {!!flagged.length && <div className="review-dock">
         <button type="button" className="ct-quiet" onClick={() => {
           const next = (flagged.indexOf(selected) + 1) % flagged.length;

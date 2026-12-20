@@ -3,6 +3,18 @@ import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { configureRequestDrivenService, fetchService, serviceHealth, ServiceRequestInterruptedError } from './serviceRequest.js';
 
+test('an unavailable local API fails after one probe without sending signup details', async t => {
+  const url = 'http://localhost:5001';
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async target => {
+    calls.push(target);
+    throw new TypeError('Connection refused');
+  });
+  await assert.rejects(fetchService(url, '/api/auth/register', { method: 'POST' }), { kind: 'unreachable' });
+  assert.deepEqual(calls, [url + '/health']);
+  assert.equal(serviceHealth(url).snapshot(), 'error');
+});
+
 test('signup shares the first health check even when a sleeping server takes 15 seconds', async t => {
   const url = 'https://slow-start.example.invalid';
   const timeout = AbortSignal.timeout;

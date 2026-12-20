@@ -110,6 +110,19 @@
 .eval-track { position: relative; overflow: hidden; width: 1.35rem; height: 16rem; border-radius: .28rem; background: #393027; border: 1px solid var(--ct-line); }
 .eval-fill { position: absolute; inset-inline: 0; bottom: 0; background: #efe1cb; transition: height var(--ct-move) cubic-bezier(.2,.8,.2,1); }
 .eval-midpoint { position: absolute; inset-inline: 0; top: 50%; height: 1px; background: var(--ct-accent); }
+.game-replay square.last-move { background: #f6c04d88; }
+.replay-controls {
+  display: grid;
+  grid-template-columns: 44px 44px 1fr 44px 44px;
+  align-items: center;
+  text-align: center;
+  border: 1px solid var(--ct-line);
+  border-radius: var(--ct-radius);
+}
+.replay-controls button { display: grid; place-items: center; min-height: 44px; border-radius: .35rem; }
+.replay-controls svg { width: 18px; height: 18px; }
+.replay-controls button:hover:enabled { background: var(--ct-raised); color: var(--ct-accent); }
+.replay-controls button:disabled { opacity: .4; }
 .move-ledger { max-height: 13rem; overflow: auto; padding: .65rem .8rem; border-top: 1px solid var(--ct-line); }
 .move-ledger-row { display: grid; grid-template-columns: 2.5rem minmax(0,1fr) minmax(0,1fr); align-items: baseline; gap: .4rem; padding: .2rem 0; }
 .move-ledger-row button { text-align: left; padding: .25rem; border-radius: .25rem; min-height: 44px; }

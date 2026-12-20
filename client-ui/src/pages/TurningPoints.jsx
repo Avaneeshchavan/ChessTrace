@@ -1,4 +1,4 @@
-import { fetchService } from '../config/serviceRequest';
+import { saveToVault } from '../utils/savePuzzle';
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { MotifPicker } from '../components/Vault/MotifPicker';
@@ -9,7 +9,6 @@ import { useAuth } from '../context/AuthContext';
 import { useDashboard } from '../hooks/useDashboard';
 import { createStockfishClient } from '../hooks/stockfishClient';
 import { findTurningPoints } from '../utils/turningPoints';
-import { API_BASE_URL } from '../config/api';
 
 const example = 'https://lichess.org/diwRghmF';
 
@@ -95,15 +94,10 @@ export default function TurningPoints() {
     setSaving(puzzle.index);
     setError('');
     try {
-      const response = await fetchService(API_BASE_URL, `/api/vault`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          fen: puzzle.fenBefore, initialMove: puzzle.san, solutionPgn: puzzle.solutionPgn,
-          mateIn: puzzle.mateIn, tags: tags[puzzle.index] ?? ['Blunder'],
-        }),
+      await saveToVault(token, {
+        fen: puzzle.fenBefore, initialMove: puzzle.san, solutionPgn: puzzle.solutionPgn,
+        mateIn: puzzle.mateIn, tags: tags[puzzle.index] ?? ['Blunder'],
       });
-      if (!response.ok) throw new Error('Could not save the puzzle.');
       setSaved(previous => [...previous, puzzle.index]);
     } catch (err) {
       setError(err.message);
