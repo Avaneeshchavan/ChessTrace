@@ -105,7 +105,10 @@ export default function Auth() {
             )}
             {online && showConnectionError && (
               <div className="auth-status auth-status-error">
-                <div role="status"><strong>Couldn’t reach the server</strong><p>Your entries are still here. Reconnect and try again.</p></div>
+                <div role="status"><strong>Couldn’t reach the server</strong>
+                  {API_BASE_URL.startsWith('http://localhost:') ? <p>The local API is unavailable. <a className="underline" href={isLogin ? 'https://chesstrace.vercel.app/auth' : 'https://chesstrace.vercel.app/auth?mode=register'}>Open the live app</a> to use your account.</p>
+                    : <p>Your entries are still here. Reconnect and try again.</p>}
+                </div>
                 <button type="button" onClick={retry}>Retry connection</button>
               </div>
             )}
