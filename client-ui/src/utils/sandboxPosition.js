@@ -5,6 +5,19 @@ const castleHomes = {
   k: ['e8', 'h8', 'b'], q: ['e8', 'a8', 'b'],
 };
 
+// Only the final UCI bestmove is a solution. Intermediate lines can still change.
+export function practiceSolution(fen, bestMove) {
+  const position = inspectSandboxFen(fen);
+  if (position.error) return { error: position.error };
+  const { chess } = position;
+  if (chess.isGameOver()) return { error: 'This game is over. Choose an earlier position to practise.' };
+  if (!bestMove) return {};
+  const move = chess.moves({ verbose: true }).find(candidate => candidate.lan === bestMove);
+  if (!move) return { error: 'No legal solution was found for this board. Restart analysis.' };
+  chess.move(move);
+  return { pgn: chess.pgn() };
+}
+
 export function inspectSandboxFen(input) {
   if (input.length > 200) return { error: 'The FEN is too long.', engineFen: null };
   const fen = input.trim().replace(/\s+/g, ' ');

@@ -46,6 +46,7 @@ export function useStockfish(fen) {
     setDepth,
     evaluation: current?.evaluation,
     bestLine: current?.pv ?? [],
+    bestMove: current?.bestMove,
     searchDepthReached: current?.depth ?? 0,
     error,
   };
