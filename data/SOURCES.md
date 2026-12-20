@@ -1,5 +1,7 @@
 # Corpus sources
 
+The [on-device library](../docs/LOCAL_LIBRARY.md) uses the same licensed Lichess broadcasts with broader eligibility. It covers completed standard games across ratings and time controls. The January–November 2026 files passed the [published checksums](broadcast-2026.sha256). The table and importer rules below describe the curated PostgreSQL corpus.
+
 | Source | Type and size | Permission and import decision |
 | --- | --- | --- |
 | [Lichess official broadcasts](https://database.lichess.org/#broadcasts) | Tournament PGN. July 2026 24.5 MB, August 31.0 MB, September 18.4 MB, compressed. | “Broadcast games are released under the Creative Commons Attribution-ShareAlike 4.0 license.” Use first. Filter completed standard games with two qualifying ratings, a GM on one side, broadcast provenance and a clearly classical time control. Skip sources marked online. |

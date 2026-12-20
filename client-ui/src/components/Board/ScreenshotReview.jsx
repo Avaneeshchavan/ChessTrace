@@ -9,7 +9,7 @@ const PIECES = {
   bK: 'Black king', bQ: 'Black queen', bR: 'Black rook', bB: 'Black bishop', bN: 'Black knight', bP: 'Black pawn',
 };
 
-export function ScreenshotReview({ result, searching, offline, onSearch, onEdit = () => {}, onPositionChange, manual = false, knownMetadata = false }) {
+export function ScreenshotReview({ result, searching, offline, onSearch, onEdit = () => {}, onPositionChange, onLibraryFen, local = false, manual = false, knownMetadata = false }) {
   const { token } = useAuth();
   const [squares, setSquares] = useState(() => initialSquares(result));
   const [turn, setTurn] = useState(() => result.fen.split(' ')[1] === 'b' ? 'b' : 'w');
@@ -22,6 +22,7 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
   const tiles = useRef(new Map());
   const { fen, error } = reviewPosition(squares, turn, rights, enPassant);
   useEffect(() => { onPositionChange?.(fen); }, [fen, onPositionChange]);
+  useEffect(() => { onLibraryFen?.(confirmed && !error ? fen : null); }, [confirmed, error, fen, onLibraryFen]);
   const display = orientation === 'white' ? SQUARES : [...SQUARES].reverse();
   const flagged = display.filter(key => squares[key]?.flagged);
   const available = availableCastling(squares);
@@ -165,10 +166,11 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
         <p className="mt-2 break-all font-mono text-xs text-slate-600">{fen}</p>
       </details>
       {error && <p role="status" className="text-sm text-red-700">{error}</p>}
-      <button type="button" disabled={!!error || searching || offline || (!manual && !confirmed)} onClick={() => onSearch(fen)}
+      {local && confirmed && !error ? <a href="#matching-games" className="ct-button w-full">View local matches</a> :
+      <button type="button" disabled={!!error || searching || offline || local || (!manual && !confirmed)} onClick={() => onSearch(fen)}
         className="ct-button w-full">
-        {manual ? 'Use this position' : searching ? 'Searching…' : 'Search this position'}
-      </button>
+        {manual ? 'Use this position' : local ? 'View local matches' : searching ? 'Searching…' : 'Search this position'}
+      </button>}
       {!manual && token && confirmed && !error && (
         <Link className="ct-quiet w-full" to="/sandbox" state={{ practiceFen: fen }}>Create a practice puzzle</Link>
       )}
