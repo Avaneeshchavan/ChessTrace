@@ -31,7 +31,9 @@ Defer large corpus imports until measured coverage justifies them. Never present
 
 ## Resume here
 
-Current local branch `codex/r6-local-broadcast-library` includes R4, R5, the R6 baseline, small-board recognition (`73dbcb4`), local archive builder (`0ec948e`) and search (`5ca2c70`). No pushes or deployments. [GitHub CI](https://github.com/Avaneeshchavan/ChessTrace/actions/runs/44124495062) and both Vercel commit statuses succeeded for the earlier main commit. The active hosted client, API, scanner and database migration state were not independently verified.
+**Automatic search release** — [PR 7](https://github.com/Avaneeshchavan/ChessTrace/pull/7) supersedes file selection. Start with [delivery and verification](LOCAL_LIBRARY.md). The first e4 lookup in local Chromium read 158,578 decoded bytes in two requests, with zero archive requests on page load. The missing local API now fails after a single probe. The current Vercel client and API deployment status is recorded on the PR. Vision still deploys separately.
+
+The prior local branch `codex/r6-local-broadcast-library` includes R4, R5, the R6 baseline, small-board recognition (`73dbcb4`), local archive builder (`0ec948e`) and search (`5ca2c70`). See the release record above for deployment progress. [GitHub CI](https://github.com/Avaneeshchavan/ChessTrace/actions/runs/44124495062) and both Vercel commit statuses succeeded for the earlier main commit. The active hosted client, API, scanner and database migration state were not independently verified.
 
 **R6 library verified locally** — see [instructions and scope](LOCAL_LIBRARY.md). Both files are ignored under `data/`. The smaller file overlaps the larger one. Do not add their counts. The hosted corpus is unchanged.
 
