@@ -4,7 +4,7 @@ import { openAsBlob } from 'node:fs';
 import { openLibrary, searchLibrary } from '../client-ui/src/utils/gameLibrary.js';
 
 const path = process.argv[2];
-if (!path) throw new Error('Pass a .ctdb file built from the official 2026 broadcasts.');
+if (!path) throw new Error('Pass a .ctdb file built by scripts/build-library.py.');
 const library = await openLibrary(await openAsBlob(path));
 const layout = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR';
 const exact = await searchLibrary(library, layout + ' b KQkq - 0 1');
@@ -12,7 +12,7 @@ assert.ok(exact.exact && exact.count > 0);
 for (let i = 0; i < exact.count; i += 5) {
   for (const game of await exact.load(i, 5)) {
     assert.equal(game.fenCore, layout + ' b KQkq');
-    assert.ok(game.source.startsWith('https://lichess.org/broadcast/'));
+    assert.ok(game.source.startsWith('https://lichess.org/broadcast/') || game.source.startsWith('https://github.com/brianerdelyi/ChessPGN/blob/'));
   }
 }
 const broader = await searchLibrary(library, layout + ' w KQkq - 0 1');

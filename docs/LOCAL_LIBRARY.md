@@ -2,19 +2,21 @@
 
 In Origin Lens, confirm the game state and select **Search this position**. In Sandbox, use **Find matching games**. These controls also work on a laptop. No account or file is required to try the [sample](https://chesstrace.vercel.app/sample).
 
-The browser checks the January 2020 through November 2026 archive on demand. A search uses the position fingerprint to request one of 16,384 small indexes. Only the replay blocks for the current page are requested. Each block is shared across results and can be cached by the browser. A failed or missing lookup falls back to the existing API. No archive blocks are in the initial service-worker cache. The offline walkthrough still uses the prepared games.
+The browser checks the combined broadcast and historical archive on demand. A search uses the position fingerprint to request one of 16,384 small indexes. Only the replay blocks for the current page are requested. Each block is shared across results and can be cached by the browser. A failed or missing lookup falls back to the existing API. No archive blocks are in the initial service-worker cache. The offline walkthrough still uses the prepared games.
 
 ## Deployment and free limits
 
-Vercel builds download the [licensed release](https://github.com/Avaneeshchavan/ChessTrace/releases/tag/broadcast-2020-2026-v1) and check its uncompressed SHA-256 before publishing. The full database stays out of Git and the client bundle. A failed build leaves the last successful deployment in place. Development builds use the matching local file if available. Without that file, set REQUIRE_BROADCAST=1 to test the release download. For a new season, merge exports made with the same profile, publish a new gzip release and update the filename, version, counts, byte length and digest in [broadcast.js](../client-ui/src/config/broadcast.js). Never replace an old asset in place.
+Vercel builds download the [licensed release](https://github.com/Avaneeshchavan/ChessTrace/releases/tag/games-2026-11-v1) and check its uncompressed SHA-256 before publishing. The full database stays out of Git and the client bundle. A failed build leaves the last successful deployment in place. Development builds use the matching local file if available. Without that file, set REQUIRE_BROADCAST=1 to test the release download. For a new season, merge exports made with the same profile, publish a new gzip release and update the filename, version, counts, byte length and digest in [broadcast.js](../client-ui/src/config/broadcast.js). Never replace an old asset in place.
 
-- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) says “Each file included in a release must be under 2 GiB.” The compressed build input is 1,397,898,045 bytes (1.30 GiB).
+- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) says “Each file included in a release must be under 2 GiB.” The compressed build input is 1,398,064,470 bytes (1.30 GiB).
 - [Vercel Hobby](https://vercel.com/docs/plans/hobby) lists “First 100 GB” of fast data transfer, “First 10 GB” of fast origin transfer and “First 1,000,000” CDN requests per month. [Vercel limits](https://vercel.com/docs/limits) allow “45 minutes” per build. This uses static files with no new paid compute. Check the dashboard for remaining shared allowances before load testing.
 - [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) lists “Standard GitHub-hosted runners in public repositories” as free. The workflow guards on repository visibility.
 
 ## Where the games come from
 
 The [official Lichess exports](https://database.lichess.org/#broadcasts) state “Broadcast games are released under the Creative Commons Attribution-ShareAlike 4.0 license.” The adapted indexes and main lines carry [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Preserve credits, source URLs, changes and license if sharing. The files retain player and event metadata, result and main line. Comments, variations and duplicate move sequences are removed. The [Lichess changelog](https://lichess.org/page/changelog) says “Opening explorer endpoints have changed and require authentication”. This approach needs no API key, account, database hosting or dedicated lookup API.
+
+The December 2026 combined export contains 1,183,554 Lichess broadcasts (January 2020 through November 2026) and 158 distinct Fischer and Tal scores from [Brian Erdelyi’s ChessPGN](https://github.com/brianerdelyi/ChessPGN/tree/d5931a52bb673bcf2f0bd22f1933f6a1fa773dc9). The collection carries a [CC0 dedication](https://github.com/brianerdelyi/ChessPGN/blob/d5931a52bb673bcf2f0bd22f1933f6a1fa773dc9/LICENSE). The [classic records](../data/classic-games.json) contain player names, event, date, result, source and legal main-line SAN only. Duplicate games, incomplete headers, analysis and variations are excluded. Preserve the distinction between the CC0 inputs and the CC BY-SA combined index.
 
 Local files include completed standard broadcast games from the regular starting position across ratings and time controls. They are separate from the narrower curated master corpus in PostgreSQL. Only derived search blocks are published in the web build. No production data is modified.
 
@@ -28,7 +30,9 @@ vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2020-23.ctdb
 vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2024-25.ctdb data/raw/lichess_db_broadcast_202[45]-*.pgn.zst --profile scale
 vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2026-Jan-Nov.ctdb data/raw/lichess_db_broadcast_2026-*.pgn.zst --profile scale
 vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2020-2026.ctdb data/Lichess-2026-Jan-Nov.ctdb data/Lichess-2024-25.ctdb data/Lichess-2020-23.ctdb --profile scale
-node scripts/verify-library.mjs data/Lichess-2020-2026.ctdb
+vision-engine/venv/bin/python scripts/build-library.py data/ChessTrace-2026-11.ctdb data/Lichess-2020-2026.ctdb --profile scale --classics data/classic-games.json
+node scripts/verify-library.mjs data/ChessTrace-2026-11.ctdb
+node scripts/verify-classics.mjs
 npm run build --prefix client-ui
 node scripts/verify-archive.mjs
 npm run preview --prefix client-ui -- --host localhost
