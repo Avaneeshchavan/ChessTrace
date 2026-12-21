@@ -30,7 +30,7 @@ export function About() {
         <h2>Data and software</h2>
         <p>The curated tournament corpus uses Lichess Broadcasts under CC BY-SA 4.0. ChessTrace indexes positions and may normalize PGN punctuation or comments for replay. Distributed adaptations carry the same license. <a href="https://database.lichess.org/#broadcasts">Lichess Broadcasts</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
         <p>Stockfish is distributed under GPLv3. <a href="/stockfish/COPYING.txt">License</a> · <a href="https://github.com/lichess-org/stockfish.js/tree/e105072e84cf8ee5dd5219e2c5be29c3b8bf8a5a">Source</a></p>
-        <p>ChessTrace is independent of Lichess and Chess.com. Public links from either site are supported for game import.</p>
+        <p>Historical classics from ChessPGN are included under CC0. Horsey recognition references are credited in the recognition template license. ChessTrace is independent of Lichess and Chess.com. Public links from either site are supported for game import.</p>
       </section>
     </Information>
   );
@@ -45,7 +45,7 @@ export function Privacy() {
       </section>
       <section>
         <h2>Screenshots and game imports</h2>
-        <p>Origin Lens sends uploads to the image scanner. The scanner processes the image in memory and discards it after the request. ChessTrace does not retain uploaded screenshots in its database or offline cache. An image shared into the installed app stays in worker memory until the page takes it or the handoff expires.</p>
+        <p>Origin Lens normally reads screenshots on your device. If you choose the server scanner, the image is uploaded for processing in memory and discarded after the request. ChessTrace does not retain uploaded screenshots in its database or offline cache. An image shared into the installed app stays in worker memory until the page takes it or the handoff expires.</p>
         <p>Game links are fetched from Lichess or Chess.com. A pasted game used in Twin Game is sent to the API for comparison. If you save an extracted puzzle, ChessTrace stores its position, solution, and tags.</p>
       </section>
       <section>

@@ -46,9 +46,9 @@ export default function Auth() {
       if (isLogin) await login(email.trim(), password);
       else await register(email.trim(), password, displayName.trim());
       const returnTo = state?.returnTo;
-      const allowed = ['/sandbox', '/vault', '/settings'].includes(returnTo) || /^\/lens\?share=(?:[a-f\d-]{36}|invalid)$/i.test(returnTo ?? '');
+      const allowed = ['/dashboard', '/lens', '/sandbox', '/turning-points', '/twin-game', '/vault', '/vault/review', '/settings'].includes(returnTo);
       const destination = allowed ? returnTo : '/dashboard';
-      navigate(destination, { replace: true });
+      navigate(destination, { replace: true, state: destination === '/sandbox' && typeof state?.practiceFen === 'string' ? { practiceFen: state.practiceFen } : undefined });
     } catch (err) {
       if (err instanceof ServiceRequestInterruptedError) {
         setError(err.kind === 'timeout' ? err.message : isLogin
@@ -118,7 +118,7 @@ export default function Auth() {
               {!isLogin && (
                 <label htmlFor="name">
                   Display name
-                  <input id="name" type="text" autoComplete="nickname" placeholder="Your name" value={displayName}
+                  <input id="name" type="text" maxLength={50} autoComplete="nickname" placeholder="Your name" value={displayName}
                     onChange={event => setDisplayName(event.target.value)} required />
                 </label>
               )}
@@ -137,7 +137,7 @@ export default function Auth() {
                     {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
-                {!isLogin && <p id="password-hint">Use at least 6 characters.</p>}
+                {!isLogin && <p id="password-hint">Use at least 15 characters. A long passphrase works well.</p>}
               </div>
               <button type="submit" disabled={loading || !online} className="ct-button auth-submit">
                 {loading ? (connecting ? 'Connecting…' : isLogin ? 'Signing in…' : 'Creating account…') : isLogin ? 'Sign in' : 'Sign up'}

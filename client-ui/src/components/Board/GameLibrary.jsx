@@ -39,7 +39,8 @@ export function BroadcastResults({ matches, replayFirst = false }) {
   return <section ref={panel} aria-label="Broadcast games" className="my-3 scroll-mt-24 space-y-3 text-sm">
     <p className="text-xs text-slate-500">Searched {matches.corpusGames.toLocaleString()} games across broadcasts and classics</p>
     <p role="status" className="text-accent">{matches.exact ? 'Exact position' : 'Piece layout only'} · {matches.count} available {matches.count === 1 ? 'replay' : 'replays'}</p>
-    {!matches.exact && <p>The turn or castling rights differ from your board.</p>}
+    {matches.exact ? <p>Same pieces, turn and castling rights. En passant and move clocks are outside the search key. Up to 100 replays are retained per state.</p>
+      : <p>The turn or castling rights differ from your board.</p>}
     {replay && <GameReplay key={replay.id} match={replay} />}
     <ol>
       {games.map(game => (

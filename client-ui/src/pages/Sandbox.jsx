@@ -1,12 +1,13 @@
 import { fetchService } from '../config/serviceRequest';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ScreenshotReview } from '../components/Board/ScreenshotReview';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
+import { GameReplay } from '../components/Board/GameReplay';
 import { SimilarPositions } from '../components/Board/SimilarPositions';
 import { BroadcastResults } from '../components/Board/GameLibrary';
-import { searchBroadcasts } from '../utils/gameLibrary';
+import { searchArchive } from '../utils/gameLibrary';
 import { MoveLedger } from '../components/Board/MoveLedger';
 import { Board } from '../components/Board/Board';
 import { EnginePanel } from '../components/EnginePanel/EnginePanel';
@@ -29,6 +30,7 @@ export default function Sandbox() {
   const moves = useMemo(() => history.steps.slice(1).map(step => step.move), [history.steps]);
   const [moveError, setMoveError] = useState('');
   const [result, setResult] = useState(null);
+  const [replay, setReplay] = useState(null);
   const [searchError, setSearchError] = useState('');
   const [searching, setSearching] = useState(false);
   const [analyzing, setAnalyzing] = useState(!!state?.practiceFen);
@@ -42,6 +44,7 @@ export default function Sandbox() {
   function clearPositionState() {
     request.current?.abort();
     setResult(null);
+    setReplay(null);
     setSearchError('');
     setSearching(false);
     setMoveError('');
@@ -69,17 +72,11 @@ export default function Sandbox() {
     setSearching(true);
     setSearchError('');
     try {
-      const broadcast = await searchBroadcasts(position.fen, controller.signal).catch(() => null);
-      if (controller.signal.aborted) return;
-      if (broadcast) {
-        setResult(broadcast);
-        return;
-      }
-      if (!token) throw new Error('No broadcast replay available. Sign in to search similar positions.');
-      const response = await fetchService(API_BASE_URL, `/api/search?fen=${encodeURIComponent(position.fen)}`, { signal: controller.signal });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not search the database.');
-      if (!controller.signal.aborted) setResult(data);
+      const matches = await searchArchive(position.fen, controller.signal, async () => {
+        const response = await fetchService(API_BASE_URL, '/api/search?' + new URLSearchParams({ fen: position.fen, includeCorpusCount: '1' }), { signal: controller.signal });
+        return response.json();
+      });
+      if (!controller.signal.aborted) { setReplay(null); setResult(matches); }
     } catch (error) {
       if (!controller.signal.aborted) setSearchError(error.message);
     } finally {
@@ -122,9 +119,23 @@ export default function Sandbox() {
           </button>
           {!online && <p className="text-sm text-slate-500">Connect to search the games archive.</p>}
           {searchError && <p role="alert" className="text-sm text-red-700">{searchError}</p>}
-          {result?.matchType === 'broadcast' ? <BroadcastResults key={position.fen} matches={result} /> : result && <p role="status" className="text-sm">{result.matchType === 'exact' && Number.isInteger(result.matchingGameCount)
-            ? `${result.matchingGameCount.toLocaleString()} matching games · ${result.replayCount.toLocaleString()} replays available`
-            : `${result.replayCount ?? result.matches.length} replays returned`}.</p>}
+          {result?.matchType === 'broadcast' ? <BroadcastResults key={position.fen} matches={result} /> : result && (
+            <section aria-label="Server game results" className="space-y-2">
+              <p role="status" className="text-sm">{result.archiveUnavailable ? 'The large archive is temporarily unavailable.' : 'No replay found in the large archive.'} Results below are from the smaller server collection.</p>
+              <p className="text-sm">{result.matchType === 'exact' ? 'Exact position' : 'Similar positions'} · {result.replayCount ?? result.matches.length} replays available.</p>
+              {replay && <GameReplay key={replay.id} match={replay} />}
+              <ol>{result.matches.slice(0, 10).map(match => {
+                const game = match.game ?? match;
+                const record = { id: match.id, gameId: match.gameId ?? game.id, halfMove: match.halfMove,
+                  whiteName: game.whiteName, blackName: game.blackName, pgn: match.replayPgn || game.pgn, fenCore: match.fenCore };
+                return <li className="lens-match" key={match.id}>
+                  <strong>{game.whiteName} vs. {game.blackName}</strong>
+                  {record.gameId && <button className="ct-quiet" type="button" onClick={() => setReplay(record)}>Replay</button>}
+                  {match.similarityLabel && <p className="text-sm">{match.similarityLabel}</p>}
+                </li>;
+              })}</ol>
+            </section>
+          )}
         </section>
         <section className="space-y-3">
           <div className="ct-panel"><MoveLedger moves={moves} ply={history.index} onSelect={history.select} heading="h2" /></div>
@@ -136,11 +147,12 @@ export default function Sandbox() {
           {analyzing && (position.engineFen ? <EnginePanel {...engine} fen={position.engineFen} />
             : <p className="rounded bg-slate-100 p-4 text-sm">Stockfish needs a position it can analyze safely. Check the FEN and try again.</p>)}
           {analyzing && position.error && position.engineFen && <p className="text-sm text-slate-600">Stockfish is analyzing with corrected position metadata.</p>}
+          {analyzing && !token && !position.error && <Link className="ct-quiet" to="/auth" state={{ returnTo: '/sandbox', practiceFen: position.fen }}>Sign in to save this puzzle</Link>}
           {analyzing && token && !position.error && !engine.error && (
             <PracticePuzzle key={position.fen} fen={position.fen} bestMove={engine.bestMove} token={token} online={online} />
           )}
         </section>
-        {token && online && !position.error && <div className="sandbox-similar"><SimilarPositions key={position.fen} fen={position.fen} /></div>}
+        {online && !position.error && <div className="sandbox-similar"><SimilarPositions key={position.fen} fen={position.fen} /></div>}
       </div>}
     </main>
   );

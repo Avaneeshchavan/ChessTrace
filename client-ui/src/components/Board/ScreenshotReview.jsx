@@ -180,8 +180,8 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
         className="ct-button w-full">
         {manual ? 'Use this position' : searching ? 'Searching…' : 'Search this position'}
       </button>
-      {!manual && token && confirmed && !error && (
-        <Link className="ct-quiet w-full" to="/sandbox" state={{ practiceFen: fen }}>Create a practice puzzle</Link>
+      {!manual && confirmed && !error && (
+        <Link className="ct-quiet w-full" to="/sandbox" state={{ practiceFen: fen }}>{token ? 'Create a practice puzzle' : 'Analyse in Sandbox'}</Link>
       )}
       {!!flagged.length && <div className="review-dock">
         <button type="button" className="ct-quiet" onClick={() => {

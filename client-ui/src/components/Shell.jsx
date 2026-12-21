@@ -53,7 +53,7 @@ export function Shell() {
       <a href="#study-main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
       <aside className="study-sidebar" data-menu-open={menuOpen}
         onKeyDown={event => { if (event.key === 'Escape') setMenuPath(null); }}>
-        <Link to="/dashboard" className="study-brand" onClick={() => setMenuPath(null)}><ChessTraceLogo /></Link>
+        <Link to={token ? '/dashboard' : '/'} className="study-brand" onClick={() => setMenuPath(null)}><ChessTraceLogo /></Link>
         <button type="button" className="study-menu" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
           aria-expanded={menuOpen} aria-controls="study-navigation" onClick={() => setMenuPath(menuOpen ? null : pathname)}>
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -66,11 +66,12 @@ export function Shell() {
               </NavLink>
             ))}
           </nav>
-          {token && <button type="button" onClick={logout} className="study-logout"><LogOut size={17} aria-hidden="true" /> Sign out</button>}
+          {token ? <button type="button" onClick={logout} className="study-logout"><LogOut size={17} aria-hidden="true" /> Sign out</button>
+            : <Link className="study-logout" to="/auth"><UserRound size={17} aria-hidden="true" /> Sign in</Link>}
         </div>
       </aside>
       <div className="study-content" id="study-main" tabIndex={-1} ref={main}>
-        {online ? <ServiceHealthBanner url={API_BASE_URL} />
+        {online ? (token && !['/lens', '/sandbox'].includes(pathname) && <ServiceHealthBanner url={API_BASE_URL} />)
           : <div className="study-health" role="status">You’re offline. <Link className="underline" to="/offline">See what’s available</Link></div>}
         {online || pathname === '/sandbox' || pathname === '/lens' ? <Outlet /> : (
           <main className="ct-workspace ct-offline-page">
@@ -102,9 +103,9 @@ export function Shell() {
               <NavLink key={to} to={to} onClick={closeSheet}><Icon size={18} aria-hidden="true" />{label}</NavLink>
             ))}
           </nav>
-          {token && <button type="button" onClick={() => { closeSheet(); logout(); }} className="study-logout">
+          {token ? <button type="button" onClick={() => { closeSheet(); logout(); }} className="study-logout">
             <LogOut size={18} aria-hidden="true" /> Sign out
-          </button>}
+          </button> : <Link className="study-logout" to="/auth" onClick={closeSheet}><UserRound size={18} aria-hidden="true" /> Sign in</Link>}
         </div>
       </dialog>
     </div>

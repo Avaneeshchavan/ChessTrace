@@ -124,3 +124,23 @@ export async function searchBroadcasts(fen, signal) {
   const first = await matches.load(0, 5, deadline);
   return { ...matches, first, corpusGames: archive.games, matchType: 'broadcast' };
 }
+
+
+export async function searchArchive(fen, signal, fallback, lookup = searchBroadcasts) {
+  let archiveUnavailable = false;
+  try {
+    const matches = await lookup(fen, signal);
+    if (matches) return matches;
+  } catch {
+    if (signal.aborted) throw signal.reason;
+    archiveUnavailable = true;
+  }
+  signal.throwIfAborted();
+  try {
+    return { ...await fallback(), archiveUnavailable, archiveSearched: !archiveUnavailable };
+  } catch (error) {
+    if (signal.aborted) throw signal.reason;
+    if (archiveUnavailable) throw new Error('The game archive is unavailable right now. Try again shortly.');
+    throw new Error('No replay was found in the large archive. The smaller server collection could not be checked. Try again shortly.', { cause: error });
+  }
+}

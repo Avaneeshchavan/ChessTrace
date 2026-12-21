@@ -25,8 +25,8 @@ export default function Landing() {
   useEffect(() => {
     if (hash === '#sample-game') document.getElementById('sample-game')?.scrollIntoView();
   }, [hash]);
-  const start = online ? (token ? '/lens' : '/auth?mode=register') : '/offline';
-  const startLabel = online ? (token ? 'Open Origin Lens' : 'Create an account') : 'Open offline tools';
+  const start = online ? '/lens' : '/offline';
+  const startLabel = online ? 'Scan your board' : 'Open offline tools';
   return (
     <div className="landing">
       <header className="landing-header">
@@ -69,7 +69,7 @@ export default function Landing() {
           <h2 id="study-title" className="ct-display">Make the position yours.</h2>
           <div className="landing-tools">
             {studyTools.map(([Icon, title, detail, path]) => (
-              <Link key={path} className="landing-tool" to={token ? path : '/auth'} state={{ returnTo: path }}>
+              <Link key={path} className="landing-tool" to={token || path === '/sandbox' ? path : '/auth'} state={{ returnTo: path }}>
                 <Icon size={22} aria-hidden="true" />
                 <div><h3>{title}</h3><p>{detail}</p></div>
                 <ArrowRight size={18} aria-hidden="true" />

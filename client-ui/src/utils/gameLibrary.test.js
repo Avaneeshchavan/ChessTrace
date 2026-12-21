@@ -45,3 +45,19 @@ test('verified historical games keep their source and reject unrelated links', a
   const other = await searchLibrary(await fixture(undefined, 'https://example.com/game'), fen);
   await assert.rejects(other.load(0, 1), /Invalid/);
 });
+
+test('archive outage and confirmed miss have different fallback results', async () => {
+  const { searchArchive } = await import('./gameLibrary.js');
+  const signal = new AbortController().signal;
+  const fallback = async () => ({ matches: [], matchType: 'similar' });
+  const miss = await searchArchive(fen, signal, fallback, async () => null);
+  assert.equal(miss.archiveSearched, true);
+  const failed = await searchArchive(fen, signal, fallback, async () => { throw Error('offline'); });
+  assert.equal(failed.archiveUnavailable, true);
+  assert.equal(failed.archiveSearched, false);
+  const hit = { matchType: 'broadcast' };
+  assert.equal(await searchArchive(fen, signal, () => assert.fail('unexpected fallback'), async () => hit), hit);
+  const cancel = new AbortController();
+  cancel.abort();
+  await assert.rejects(searchArchive(fen, cancel.signal, () => assert.fail('canceled fallback'), async () => null), { name: 'AbortError' });
+});
