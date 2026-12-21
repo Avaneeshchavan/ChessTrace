@@ -91,6 +91,7 @@ export default function OriginLens({ sample = false }) {
       formData.append('file', file);
       const path = crop ? '/parse-screenshot?' + new URLSearchParams({
         x: crop.x, y: crop.y, width: crop.size, height: crop.size,
+        ...(crop.orientation && { manual_orientation: crop.orientation }),
       }) : '/locate-board';
       const response = await fetchService(VISION_URL, path, { method: 'POST', body: formData, signal: request.signal },
         { timeoutMs: 90_000, skipHealth: true });
