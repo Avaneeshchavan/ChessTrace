@@ -31,6 +31,11 @@ Defer large corpus imports until measured coverage justifies them. Never present
 
 ## Resume here
 
+**Browser recognition and deployment storage.** Lens proposes and confirms a crop on the device, then uses a worker with 36 sprite sets and visible coordinate labels. The optional server scanner preserves the previous workflow. Local Chromium scored 15/15 existing screenshots, 4/4 public fixtures and 36/36 reserved browser captures. WebKit also scored 4/4 public fixtures and 36/36 reserved captures. These are measured exact piece placements at 1280px and 390px. Physical phones were unavailable.
+
+The shared Vercel Hobby team reached its 10 GB deployment storage allowance. Normal builds now exclude the 2.1 GB search archive. The complete licensed index is served from a pinned GitHub Release via cached byte ranges. The packed-file audit verified all 29,422 blocks byte-for-byte. See [delivery](LOCAL_LIBRARY.md).
+
+
 **Recognition and historical search.** The browser reads visible lowercase file labels at crop confirmation, leaving uncertain boards to the server and manual orientation toggle. See [evaluation results and limits](../vision-engine/tests/eval/README.md). First and second production scanner trials with generated boards took 20.0 and 2.2 seconds from file selection to review. They do not isolate provider startup. Begin the existing rate-limited health check on opening the file picker. No background polling added.
 
 The [combined archive](LOCAL_LIBRARY.md) contains 1,183,712 searchable games, 80,774,430 positions and 89,997,783 links. Local `node scripts/verify-classics.mjs` compared the previous broadcast file with the combined index. Exact positions from the imported scores rose from 5/157 to 157/157 at ply 30 with more than ten pieces, and from 0/45 to 45/45 at the first ply from 40 with ten or fewer pieces. This checks retrieval of known scores. General puzzle coverage and physical-device performance remain **not measured**. Next, evaluate consented phone captures and independently labeled stylized sets, especially Horsey.
