@@ -168,12 +168,22 @@ async function send(url, path, options, signal, accepted) {
   if (response.status >= 500 || response.headers.get('content-type')?.includes('text/html')) {
     throw new ServiceRequestError('server', { status: response.status });
   }
+  if (response.status === 401 && typeof window !== 'undefined') {
+    const authorization = new Headers(options?.headers).get('Authorization');
+    if (authorization?.startsWith('Bearer ')) {
+      const body = await response.clone().json().catch(() => ({}));
+      if (body.error === 'Invalid token' || body.error === 'Missing or invalid authorization header') {
+        window.dispatchEvent(new CustomEvent('chesstrace-session-expired', { detail: authorization.slice(7) }));
+      }
+    }
+  }
   if (!response.ok && !accepted.includes(response.status)) {
     const body = await response.json().catch(() => ({}));
     const detail = body?.error ?? body?.detail;
     throw new ServiceRequestError('invalid', { status: response.status, detail: typeof detail === 'string' ? detail : undefined });
   }
   // Buffer the small API read before the deadline expires. Consumers keep using .json().
+  if ([204, 205, 304].includes(response.status)) return response;
   if (response.body) {
     const bytes = await response.arrayBuffer();
     return new Response(bytes, { status: response.status, statusText: response.statusText, headers: response.headers });

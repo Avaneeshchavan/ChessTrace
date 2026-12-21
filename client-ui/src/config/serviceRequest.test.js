@@ -120,3 +120,14 @@ test('a health probe started before a failing request cannot clear its failure',
   await probe;
   assert.equal(serviceHealth(url).snapshot(), 'error');
 });
+
+test('a successful account deletion with no response body stays successful', async t => {
+  const url = 'https://delete-account.example.invalid';
+  configureRequestDrivenService(url);
+  const noContent = new Response(null, { status: 204 });
+  // Some browser or service-worker implementations expose an empty stream.
+  Object.defineProperty(noContent, 'body', { value: new ReadableStream({ start(controller) { controller.close(); } }) });
+  t.mock.method(globalThis, 'fetch', async () => noContent);
+  const result = await fetchService(url, '/api/users/me', { method: 'DELETE' });
+  assert.equal(result.status, 204);
+});

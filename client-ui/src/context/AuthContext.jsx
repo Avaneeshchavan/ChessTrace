@@ -1,5 +1,5 @@
 import { fetchService } from '../config/serviceRequest';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { API_BASE_URL, API_REQUEST_DRIVEN } from '../config/api';
 
 const AuthContext = createContext(null);
@@ -9,7 +9,7 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem('token'));
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    try { return savedUser ? JSON.parse(savedUser) : null; } catch { return null; }
   });
 
   const login = async (email, password) => {
@@ -46,12 +46,40 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('user', JSON.stringify(data.user));
   };
 
-  const logout = () => {
+  const logout = useCallback(() => {
     setToken(null);
     setUser(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    let expiry = null;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (Number.isFinite(payload.exp)) expiry = payload.exp * 1000;
+    } catch { /* The server rejects invalid tokens. */ }
+    let timer;
+    function checkExpiry() {
+      clearTimeout(timer);
+      if (expiry === null) return;
+      const remaining = expiry - Date.now();
+      if (remaining <= 0) logout();
+      else timer = setTimeout(checkExpiry, Math.min(remaining, 2147483647));
+    }
+    function expired(event) {
+      if (event.detail === token) logout();
+    }
+    checkExpiry();
+    window.addEventListener('focus', checkExpiry);
+    window.addEventListener('chesstrace-session-expired', expired);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', checkExpiry);
+      window.removeEventListener('chesstrace-session-expired', expired);
+    };
+  }, [token, logout]);
 
   const updateUser = (updates) => {
     setUser(prev => {

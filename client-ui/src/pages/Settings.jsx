@@ -39,7 +39,7 @@ export default function Settings() {
           headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
         }, { accepted: [401] });
         if (res.status === 401) {
-          logout();
+          if (mounted) logout();
           throw new Error('Session expired');
         }
         if (!res.ok) throw new Error('Failed to load account summary');
@@ -56,7 +56,7 @@ export default function Settings() {
     }
     if (token) fetchSummary();
     return () => { mounted = false; };
-  }, [token, status]);
+  }, [token, status, logout]);
 
   // Derive initial value for displayName to check if it changed
   const originalName = user?.displayName || '';
@@ -255,6 +255,7 @@ export default function Settings() {
               </label>
               <input
                 id="newPassword"
+                aria-describedby="new-password-hint"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -263,6 +264,7 @@ export default function Settings() {
               />
             </div>
 
+            <p id="new-password-hint" className="text-sm text-slate-500">Use at least 15 characters. A long passphrase works well.</p>
             <div>
               <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700 mb-1">
                 Confirm New Password

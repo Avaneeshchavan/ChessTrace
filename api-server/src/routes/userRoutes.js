@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const prisma = require('../db');
+const { newPasswordError } = require('../utils/accountValidation');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { calculateStreak } = require('../utils/streak');
 
@@ -56,15 +57,14 @@ router.patch('/me', async (req, res) => {
 // POST /api/users/me/password (Change Password)
 router.post('/me/password', async (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body ?? {};
 
-    if (!currentPassword || !newPassword) {
+    if (typeof currentPassword !== 'string' || !currentPassword || Buffer.byteLength(currentPassword, 'utf8') > 4096) {
       return res.status(400).json({ error: 'Current and new password are required' });
     }
 
-    if (newPassword.length < 6) {
-      return res.status(400).json({ error: 'New password must be at least 6 characters long' });
-    }
+    const error = newPasswordError(newPassword);
+    if (error) return res.status(400).json({ error });
 
     if (currentPassword === newPassword) {
       return res.status(400).json({ error: 'New password must be different from current password' });

@@ -105,11 +105,25 @@ test(`register, save, queue and review a puzzle (${live ? 'live' : 'mock'} Prism
     });
     return { status: res.status, body: await res.json() };
   }
-  const registration = await request('/api/auth/register', 'POST', { email: `vault-${randomUUID()}@example.test`, password: 'test-password' });
+  for (const invalid of [
+    { email: {}, password: 'long test password' },
+    { email: 'bad-email', password: 'long test password' },
+    { email: 'invalid@example.test', password: 'short' },
+    { email: 'invalid@example.test', password: '♞'.repeat(25) },
+    { email: 'invalid@example.test', password: 'long test password', displayName: {} },
+  ]) {
+    assert.equal((await request('/api/auth/register', 'POST', invalid)).status, 400);
+  }
+  const registration = await request('/api/auth/register', 'POST', { email: `vault-${randomUUID()}@example.test`, password: 'test-password-longer' });
   assert.equal(registration.status, 201);
   testUserId = registration.body.user.id;
   token = registration.body.token;
   assert.ok(token);
+  const login = await request('/api/auth/login', 'POST', {
+    email: registration.body.user.email, password: 'test-password-longer',
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.body.user.id, registration.body.user.id);
   const saved = await request('/api/vault', 'POST', { tags: ['Fork', 'Pin'], fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1' });
   assert.equal(saved.status, 201);
   assert.equal(saved.body.puzzle.repetitions, 0);
