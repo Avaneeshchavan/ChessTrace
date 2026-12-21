@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/build-archive.mjs",
+    "build": "vite build",
     "lint": "oxlint",
-    "test": "node --test src/config/serviceRequest.test.js src/utils/pgnComment.test.js src/utils/boardCrop.test.js src/utils/sandboxPosition.test.js src/utils/gameLibrary.test.js",
-    "preview": "vite preview"
+    "test": "node --test src/config/serviceRequest.test.js src/utils/pgnComment.test.js src/utils/boardCrop.test.js src/utils/sandboxPosition.test.js src/utils/gameLibrary.test.js tests/archive.test.mjs",
+    "preview": "vite preview",
+    "build:archive": "npm run build && node scripts/build-archive.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

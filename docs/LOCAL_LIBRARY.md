@@ -6,11 +6,14 @@ The browser checks the combined broadcast and historical archive on demand. A se
 
 ## Deployment and free limits
 
-Vercel builds download the [licensed release](https://github.com/Avaneeshchavan/ChessTrace/releases/tag/games-2026-11-v1) and check its uncompressed SHA-256 before publishing. The full database stays out of Git and the client bundle. A failed build leaves the last successful deployment in place. Development builds use the matching local file if available. Without that file, set REQUIRE_BROADCAST=1 to test the release download. For a new season, merge exports made with the same profile, publish a new gzip release and update the filename, version, counts, byte length and digest in [broadcast.js](../client-ui/src/config/broadcast.js). Never replace an old asset in place.
+The app deployment contains only the compact offset table. The database is stored as an immutable [packed release](https://github.com/Avaneeshchavan/ChessTrace/releases/tag/archive-blocks-2026-11-v1). Each index and game block is independently compressed. A same-origin Vercel function reads the exact byte range from GitHub, verifies the range and size, decompresses the block and caches successful responses. Failed requests are never cached. The browser still reads the same versioned URLs.
 
-- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) says “Each file included in a release must be under 2 GiB.” The compressed build input is 1,398,064,470 bytes (1.30 GiB).
-- [Vercel Hobby](https://vercel.com/docs/plans/hobby) lists “First 100 GB” of fast data transfer, “First 10 GB” of fast origin transfer and “First 1,000,000” CDN requests per month. [Vercel limits](https://vercel.com/docs/limits) allow “45 minutes” per build. This uses static files with no new paid compute. Check the dashboard for remaining shared allowances before load testing.
-- [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) lists “Standard GitHub-hosted runners in public repositories” as free. The workflow guards on repository visibility.
+The previous 2.1 GB deployment output exhausted the shared Hobby allowance. Ordinary builds now produce only app assets. The local archive is still available via `npm run build:archive --prefix client-ui`.
+
+- [Vercel Deployment Retention](https://vercel.com/docs/deployments/deployment-retention) describes the 10 GB deployment storage allowance and automatic deletion of older eligible deployments. Retain the current production deployment while the small deployment is verified.
+- [Vercel Hobby](https://vercel.com/docs/plans/hobby) lists “First 100 GB” fast transfer, “First 10 GB” origin transfer and “First 1,000,000” CDN requests per month. Function invocations also have a free allowance. Cached blocks reduce repeated origin requests and compute.
+- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) says “Each file included in a release must be under 2 GiB.” The packed release is 1,406,637,438 bytes.
+- [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) lists “Standard GitHub-hosted runners in public repositories” as free.
 
 ## Where the games come from
 
@@ -33,15 +36,16 @@ vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2020-2026.ct
 vision-engine/venv/bin/python scripts/build-library.py data/ChessTrace-2026-11.ctdb data/Lichess-2020-2026.ctdb --profile scale --classics data/classic-games.json
 node scripts/verify-library.mjs data/ChessTrace-2026-11.ctdb
 node scripts/verify-classics.mjs
-npm run build --prefix client-ui
+npm run build:archive --prefix client-ui
 node scripts/verify-archive.mjs
+node client-ui/scripts/pack-archive.mjs /tmp/new-archive-blocks.bin
 npm run preview --prefix client-ui -- --host localhost
 # In another terminal with Playwright available
 node scripts/verify-broadcast.mjs
 node scripts/verify-history.mjs
 ```
 
-Merging retains the first copy of each move sequence, ignores the result for deduplication and recalculates reference offsets before capping repeated positions. The localLibrary settings in [storage.js](../api-server/config/storage.js) control ratings, maximum indexed ply, replay caps and file budgets. Full games remain replayable beyond the indexed portion. Use separate seasonal files for larger archives. The build needs extra temporary disk space and memory to sort the index.
+Merging retains the first copy of each move sequence, ignores the result for deduplication and recalculates reference offsets before capping repeated positions. The localLibrary settings in [storage.js](../api-server/config/storage.js) control ratings, maximum indexed ply, replay caps and file budgets. Full games remain replayable beyond the indexed portion. Use separate seasonal files for larger archives. The local build needs extra temporary disk space and memory to sort the index. Publish a new release and update the version, URL and generated offset table together when replacing the index.
 
 ## What a result means
 

@@ -90,7 +90,7 @@ async function block(name, signal) {
 }
 
 export async function searchBroadcasts(fen, signal) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(6500)]);
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
   // A page of games often shares one block. Keep requests scoped to a
   // single page so retrying a failed page starts with a fresh signal.
   const pages = new WeakMap();

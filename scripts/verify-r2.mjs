@@ -78,12 +78,11 @@ try {
     await capture('empty');
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.waitForResponse('http://localhost:8000/health', { timeout: 5000 }),
       page.getByRole('button', { name: /Upload a board screenshot/ }).click(),
     ]);
-    assert.equal(wakeRequests, 1);
+    assert.equal(wakeRequests, 0);
     await chooser.setFiles(file);
-    await page.getByRole('button', { name: 'Looks right' }).click();
+    await page.getByRole('button', { name: 'Use server scanner' }).click();
     await page.getByText(/Taking longer than usual \(3 s\)/).waitFor();
     await preview.waitFor();
     await capture('slow');
