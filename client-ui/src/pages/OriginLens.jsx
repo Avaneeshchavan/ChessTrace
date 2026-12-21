@@ -282,7 +282,7 @@ export default function OriginLens({ sample = false }) {
             onDragOver={event => { event.preventDefault(); if (!uploadDisabled) setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}>
             <button type="button" className="lens-upload-action" data-dragging={dragOver}
-              disabled={uploadDisabled} onClick={() => fileRef.current?.click()}>
+              disabled={uploadDisabled} onClick={() => { wakeScanner(VISION_URL); fileRef.current?.click(); }}>
               {uploading ? <Loader2 size={22} className="text-accent animate-spin" aria-hidden="true" /> : <Upload size={22} className="text-accent" aria-hidden="true" />}
               <span className="font-semibold">{uploading ? 'Reading the screenshot…' : previewUrl ? 'Replace screenshot' : 'Upload a board screenshot'}</span>
               {!visionResult && <span className="text-xs text-slate-500">Drop or choose a PNG, JPEG, or WebP · up to 8 MiB</span>}
