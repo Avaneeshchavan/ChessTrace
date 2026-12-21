@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { readFileOrder } from '../../utils/fileOrder';
 import { dragCorner, fitCrop } from '../../utils/boardCrop';
 
 const corners = { nw: 'Top left', ne: 'Top right', sw: 'Bottom left', se: 'Bottom right' };
@@ -8,6 +9,7 @@ const distance = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
 export function BoardCrop({ preview, proposal, offline, onConfirm }) {
   const { width, height, fallback } = proposal;
   const [crop, setCrop] = useState(proposal.crop);
+  const image = useRef(null);
   const frame = useRef(null);
   const pointers = useRef(new Map());
   const gesture = useRef(null);
@@ -65,7 +67,7 @@ export function BoardCrop({ preview, proposal, offline, onConfirm }) {
     <div ref={frame} className="board-crop-frame" style={{ aspectRatio: width + '/' + height, maxWidth: `min(36rem, ${60 * width / height}dvh)` }}
       onPointerDown={event => begin(event)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onLostPointerCapture={end}>
-      <img src={preview} alt="Screenshot being cropped" draggable="false" />
+      <img ref={image} src={preview} alt="Screenshot being cropped" draggable="false" />
       <div role="group" tabIndex={0} aria-label="Crop position" aria-describedby="crop-help"
         className="board-crop-box" style={{
           left: crop.x / width * 100 + '%', top: crop.y / height * 100 + '%',
@@ -76,7 +78,9 @@ export function BoardCrop({ preview, proposal, offline, onConfirm }) {
           onPointerDown={event => begin(event, key)} onKeyDown={event => keyboard(event, key)} />)}
       </div>
     </div>
-    <button type="button" className="ct-button" disabled={offline} onClick={() => onConfirm(crop)}>Looks right</button>
+    <button type="button" className="ct-button" disabled={offline} onClick={() => onConfirm({
+      ...crop, orientation: readFileOrder(image.current, crop, width, height),
+    })}>Looks right</button>
     <button type="button" className="ct-quiet ml-2" onClick={() => setCrop(proposal.crop)}>Reset crop</button>
   </section>;
 }
