@@ -1,9 +1,9 @@
 export function validatePassword(password) {
-  if (!password) {
-    return { valid: false, message: 'Password is required.' };
+  if (typeof password !== 'string' || [...password].length < 15) {
+    return { valid: false, message: 'Use a password of at least 15 characters.' };
   }
-  if (password.length < 6) {
-    return { valid: false, message: 'Password must be at least 6 characters long.' };
+  if (new TextEncoder().encode(password).length > 72) {
+    return { valid: false, message: 'Password must be at most 72 UTF-8 bytes.' };
   }
   return { valid: true };
 }

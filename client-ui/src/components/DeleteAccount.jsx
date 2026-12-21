@@ -20,7 +20,7 @@ export function DeleteAccount({ token, logout }) {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ password }),
-      }, { timeoutMs: 15_000 });
+      }, { timeoutMs: 15_000, accepted: [404] });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         if (response.status !== 404 || result.code !== 'ACCOUNT_NOT_FOUND') {

@@ -31,6 +31,9 @@ Defer large corpus imports until measured coverage justifies them. Never present
 
 ## Resume here
 
+**R10 launch readiness.** [Launch gates and verification](LAUNCH_READINESS.md) identify the remaining user, security, licensing, physical-device and quota checks. Guest Lens/Sandbox, explicit archive fallback, password validation, session expiry, account deletion and the on-device privacy description are updated. Keep the larger archive outside app deployments.
+
+
 **Browser recognition and deployment storage.** Lens proposes and confirms a crop on the device, then uses a worker with 36 sprite sets and visible coordinate labels. The optional server scanner preserves the previous workflow. Local Chromium scored 15/15 existing screenshots, 4/4 public fixtures and 36/36 reserved browser captures. WebKit also scored 4/4 public fixtures and 36/36 reserved captures. These are measured exact piece placements at 1280px and 390px. Physical phones were unavailable.
 
 The shared Vercel Hobby team reached its 10 GB deployment storage allowance. Normal builds now exclude the 2.1 GB search archive. The complete licensed index is served from a pinned GitHub Release via cached byte ranges. The packed-file audit verified all 29,422 blocks byte-for-byte. See [delivery](LOCAL_LIBRARY.md).

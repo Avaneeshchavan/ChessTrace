@@ -42,6 +42,14 @@ async function setup() {
   assert.equal(response.status, 201);
   const user = await response.json();
   users.push(user.user.id);
+  const change = (currentPassword, newPassword) => request('/api/users/me/password', 'POST', { currentPassword, newPassword }, user.token);
+  assert.equal((await change(password, 'short')).status, 400);
+  const next = 'Another synthetic passphrase';
+  assert.equal((await change('incorrect password', next)).status, 401);
+  assert.ok((await change(password, next)).ok);
+  assert.equal((await request('/api/auth/login', 'POST', { email: user.user.email, password })).status, 401);
+  assert.ok((await request('/api/auth/login', 'POST', { email: user.user.email, password: next })).ok);
+  assert.ok((await change(next, password)).ok);
   const saved = await request('/api/vault', 'POST', { fen: puzzleFen, solutionPgn: '1... e5', tags: ['Opening'] }, user.token);
   assert.equal(saved.status, 201);
   const { puzzle } = await saved.json();
@@ -158,14 +166,15 @@ try {
     assert.equal(signIn.status, 401);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await context.setOffline(true);
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Network.overrideNetworkState', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await page.goto(frontend.origin + '/sample');
-    await page.getByText('Reconnect to scan a screenshot and search the corpus.').waitFor();
+    await page.getByText('Three example replays').waitFor();
+    // A cached walkthrough must remain usable even if a browser reports
+    // navigator.onLine=true while the network is actually unavailable.
+    assert.equal(await page.evaluate(async () => fetch('http://localhost:5001/health', { cache: 'no-store' }).then(() => true, () => false)), false);
     await capture('offline-sample');
     await context.close();
   }
-  console.log('Product polish passed on 390px and 1280px with a real scanner, API, and local database.');
+  console.log('Product polish passed on 390px and 1280px with a real API and local database.');
 } finally {
   await browser?.close();
   await prisma.activityLog.deleteMany({ where: { userId: { in: users } } });

@@ -4,7 +4,7 @@ import { Upload, AlertTriangle, Search, Loader2, ArrowUpRight, Camera } from 'lu
 import { Link, useSearchParams } from 'react-router-dom';
 import { GameReplay } from '../components/Board/GameReplay';
 import { BroadcastResults } from '../components/Board/GameLibrary';
-import { searchBroadcasts } from '../utils/gameLibrary';
+import { searchArchive } from '../utils/gameLibrary';
 import { BoardCrop } from '../components/Board/BoardCrop';
 import { ScreenshotReview } from '../components/Board/ScreenshotReview';
 import { useOnline } from '../hooks/useOnline';
@@ -149,23 +149,18 @@ export default function OriginLens({ sample = false }) {
     setReplay(null);
     setPhase('searching');
     try {
-      const broadcast = await searchBroadcasts(fen, request.signal).catch(() => null);
-      if (request.signal.aborted) return;
-      if (broadcast) {
-        setSearchResult({ ...broadcast, replayFirst: replayFirst && broadcast.exact });
+      const search = await searchArchive(fen, request.signal, async () => {
+        const path = broader ? '/api/search/placement?' + new URLSearchParams({ placement: fen.split(' ')[0] })
+          : '/api/search?' + new URLSearchParams({ fen, includeCorpusCount: '1' });
+        const response = await fetchService(API_URL, path, { signal: request.signal });
+        return response.json();
+      });
+      if (search.matchType === 'broadcast') {
+        if (request.signal.aborted) return;
+        setSearchResult({ ...search, replayFirst: replayFirst && search.exact });
         setPhase('done');
         return;
       }
-      const path = broader ? '/api/search/placement?' + new URLSearchParams({ placement: fen.split(' ')[0] })
-        : '/api/search?' + new URLSearchParams({ fen, includeCorpusCount: '1' });
-      const searchRes = await fetchService(API_URL, path, { signal: request.signal });
-
-      if (!searchRes.ok) {
-        const body = await searchRes.json().catch(() => ({}));
-        throw new Error(body.error || `Search API returned ${searchRes.status}`);
-      }
-
-      const search = await searchRes.json();
       if (request.signal.aborted) return;
       setSearchResult(search);
       setVisibleMatches(5);
@@ -395,6 +390,8 @@ export default function OriginLens({ sample = false }) {
           ) : searchResult ? (
             <>
               {walkthrough && searchResult === sampleMatches && <p className="mt-2 text-sm">Three example replays</p>}
+              {searchResult.archiveUnavailable && <p role="status" className="my-2 text-sm text-amber-700">The large game archive is temporarily unavailable. Results below are from the smaller server collection.</p>}
+              {searchResult.archiveSearched && <p className="my-2 text-sm text-slate-500">No replay found in the large archive. Results below are from the server collection.</p>}
               {searchResult.matchType === 'exact' && Number.isInteger(searchResult.matchingGameCount) &&
                 <p className="mt-2 font-mono text-xs text-accent">{searchResult.matchingGameCount.toLocaleString()} {searchResult.matchingGameCount === 1 ? 'matching game' : 'matching games'} · {searchResult.replayCount.toLocaleString()} {searchResult.replayCount === 1 ? 'replay available' : 'replays available'}</p>}
               {searchResult.matchType === 'similar' && <div className="my-3 space-y-2 text-sm text-slate-500">
