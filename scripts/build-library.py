@@ -107,6 +107,54 @@ def parse(raw):
         return None
 
 
+def merge_libraries(paths, games, keys, profile):
+    """Rebase references from seasonal CTDB exports built with the same profile."""
+    seen = set()
+    duplicates = 0
+    for path in paths:
+        with path.open("rb") as source:
+            if source.read(8) != MAGIC:
+                raise ValueError(f"Invalid CTDB file: {path}")
+            count, _, links = struct.unpack(">III", source.read(12))
+            if source.read(256).rstrip(b"\0") != CREDITS:
+                raise ValueError("Only merge Lichess broadcasts with matching credits")
+            entries = source.tell() + 65537 * 4
+            records = entries + links * ENTRY.itemsize
+            source.seek(records)
+            old = np.empty(count, dtype=np.uint32)
+            new = np.full(count, -1, dtype=np.int64)
+            for i in range(count):
+                old[i] = source.tell() - records
+                size = source.read(2)
+                record = source.read(struct.unpack(">H", size)[0])
+                # The exporter writes main-line SAN with a trailing game result.
+                moves = json.loads(record)[6].rsplit(" ", 1)[0]
+                identity = sha256(moves.encode()).digest()
+                if identity in seen:
+                    duplicates += 1
+                    continue
+                seen.add(identity)
+                new[i] = games.tell()
+                games.write(size + record)
+            if source.read(1):
+                raise ValueError("Unexpected trailing game data")
+            source.seek(entries)
+            for start in range(0, links, 1_000_000):
+                n = min(1_000_000, links - start)
+                rows = np.fromfile(source, dtype=ENTRY, count=n)
+                indices = np.searchsorted(old, rows["offset"])
+                if len(rows) != n or not np.array_equal(old[indices], rows["offset"]):
+                    raise ValueError("Invalid game offset")
+                offsets = new[indices]
+                keep = offsets >= 0
+                rows = rows[keep]
+                rows["offset"] = offsets[keep]
+                rows.tofile(keys)
+                if games.tell() + keys.tell() > profile["maxBytes"]:
+                    raise ValueError("Merged library exceeds profile budget")
+    return len(seen), duplicates
+
+
 def write_library(output, paths, profile, workers):
     seen = set()
     skipped = duplicates = 0
@@ -132,33 +180,37 @@ def write_library(output, paths, profile, workers):
                     if games.tell() + keys.tell() > profile["maxBytes"]:
                         raise ValueError("Library exceeds profile budget. Build separate monthly files.")
                 print("Unique games:", len(seen), flush=True)
-        if not seen:
-            raise ValueError("No valid broadcast games")
-        rows = np.fromfile(temp / "keys", dtype=ENTRY)
-        # Every field is big-endian, so a byte sort groups identical positions
-        # and retains earlier games first without Python-level field comparisons.
-        rows.view(f"V{ENTRY.itemsize}").sort()
-        # Cap only repeated positions with identical turn and castling rights.
-        def different(distance):
-            return ((rows["key"][distance:] != rows["key"][:-distance]) |
-                    (rows["state"][distance:] != rows["state"][:-distance]))
-        distinct = 1 + int(different(1).sum())
-        cap = profile["occurrenceCap"]
-        keep = np.ones(len(rows), dtype=bool)
-        keep[cap:] = different(cap)
-        rows = rows[keep]
-        directory = np.bincount((rows["key"] >> 48).astype(np.int32), minlength=65536)
-        with (temp / "index").open("wb") as out, (temp / "games").open("rb") as games:
-            out.write(MAGIC + struct.pack(">III", len(seen), distinct, len(rows)))
-            out.write(CREDITS.ljust(256, b"\0"))
-            np.concatenate(([0], directory.cumsum())).astype(">u4").tofile(out)
-            rows.tofile(out)
-            shutil.copyfileobj(games, out)
-            size = out.tell()
-            if size > profile["maxBytes"]:
-                raise ValueError("Library exceeds profile budget")
-        (temp / "index").replace(output)
-        print(dict(games=len(seen), positions=distinct, links=len(rows), skipped=skipped, duplicates=duplicates, bytes=size))
+        finish_library(output, temp, profile, len(seen), skipped, duplicates)
+
+
+def finish_library(output, temp, profile, count, skipped, duplicates):
+    if not count:
+        raise ValueError("No valid broadcast games")
+    rows = np.fromfile(temp / "keys", dtype=ENTRY)
+    # Every field is big-endian, so a byte sort groups identical positions
+    # and retains earlier games first without Python-level field comparisons.
+    rows.view(f"V{ENTRY.itemsize}").sort()
+    # Cap only repeated positions with identical turn and castling rights.
+    def different(distance):
+        return ((rows["key"][distance:] != rows["key"][:-distance]) |
+                (rows["state"][distance:] != rows["state"][:-distance]))
+    distinct = 1 + int(different(1).sum())
+    cap = profile["occurrenceCap"]
+    keep = np.ones(len(rows), dtype=bool)
+    keep[cap:] = different(cap)
+    rows = rows[keep]
+    directory = np.bincount((rows["key"] >> 48).astype(np.int32), minlength=65536)
+    with (temp / "index").open("wb") as out, (temp / "games").open("rb") as games:
+        out.write(MAGIC + struct.pack(">III", count, distinct, len(rows)))
+        out.write(CREDITS.ljust(256, b"\0"))
+        np.concatenate(([0], directory.cumsum())).astype(">u4").tofile(out)
+        rows.tofile(out)
+        shutil.copyfileobj(games, out)
+        size = out.tell()
+        if size > profile["maxBytes"]:
+            raise ValueError("Library exceeds profile budget")
+    (temp / "index").replace(output)
+    print(dict(games=count, positions=distinct, links=len(rows), skipped=skipped, duplicates=duplicates, bytes=size))
 
 
 if __name__ == "__main__":
@@ -173,4 +225,14 @@ if __name__ == "__main__":
     config = subprocess.check_output(["node", "-e",
         "console.log(JSON.stringify(require('./api-server/config/storage').storageProfile(process.argv[1]).localLibrary))",
         args.profile], cwd=ROOT)
-    write_library(args.output, args.archives, json.loads(config), args.workers)
+    profile = json.loads(config)
+    if all(path.suffix == ".ctdb" for path in args.archives):
+        with tempfile.TemporaryDirectory(dir=args.output.parent, prefix=".ctdb-") as work:
+            temp = Path(work)
+            with (temp / "games").open("wb") as games, (temp / "keys").open("wb") as keys:
+                count, duplicates = merge_libraries(args.archives, games, keys, profile)
+            finish_library(args.output, temp, profile, count, 0, duplicates)
+    elif any(path.suffix == ".ctdb" for path in args.archives):
+        parser.error("Use all .ctdb files or all .pgn.zst files")
+    else:
+        write_library(args.output, args.archives, profile, args.workers)
