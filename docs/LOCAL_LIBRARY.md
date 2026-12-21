@@ -2,13 +2,13 @@
 
 In Origin Lens, confirm the game state and select **Search this position**. In Sandbox, use **Find matching games**. These controls also work on a laptop. No account or file is required to try the [sample](https://chesstrace.vercel.app/sample).
 
-The browser checks the January–November 2026 archive on demand. A search uses the position fingerprint to request one of 4,096 small indexes. Only the replay blocks for the current page are requested. Each block is shared across results and can be cached by the browser. A failed or missing lookup falls back to the existing API. No archive blocks are in the initial service-worker cache. The offline walkthrough still uses the prepared games.
+The browser checks the January 2020 through November 2026 archive on demand. A search uses the position fingerprint to request one of 16,384 small indexes. Only the replay blocks for the current page are requested. Each block is shared across results and can be cached by the browser. A failed or missing lookup falls back to the existing API. No archive blocks are in the initial service-worker cache. The offline walkthrough still uses the prepared games.
 
 ## Deployment and free limits
 
-Vercel builds download the [licensed release](https://github.com/Avaneeshchavan/ChessTrace/releases/tag/broadcast-2026-11-v1) and check its uncompressed SHA-256 before publishing. The full database stays out of Git and the client bundle. A failed build leaves the last successful deployment in place. Development builds use the matching local file if available. Without that file, set REQUIRE_BROADCAST=1 to test the release download. For a new season, publish a new data release and update the version, counts, size bound and digest. Never replace an old asset in place.
+Vercel builds download the [licensed release](https://github.com/Avaneeshchavan/ChessTrace/releases/tag/broadcast-2020-2026-v1) and check its uncompressed SHA-256 before publishing. The full database stays out of Git and the client bundle. A failed build leaves the last successful deployment in place. Development builds use the matching local file if available. Without that file, set REQUIRE_BROADCAST=1 to test the release download. For a new season, merge exports made with the same profile, publish a new gzip release and update the filename, version, counts, byte length and digest in [broadcast.js](../client-ui/src/config/broadcast.js). Never replace an old asset in place.
 
-- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) says “Each file included in a release must be under 2 GiB.” The compressed build input is under 400 MiB.
+- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) says “Each file included in a release must be under 2 GiB.” The compressed build input is 1,397,898,045 bytes (1.30 GiB).
 - [Vercel Hobby](https://vercel.com/docs/plans/hobby) lists “First 100 GB” of fast data transfer, “First 10 GB” of fast origin transfer and “First 1,000,000” CDN requests per month. [Vercel limits](https://vercel.com/docs/limits) allow “45 minutes” per build. This uses static files with no new paid compute. Check the dashboard for remaining shared allowances before load testing.
 - [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) lists “Standard GitHub-hosted runners in public repositories” as free. The workflow guards on repository visibility.
 
@@ -23,19 +23,24 @@ Local files include completed standard broadcast games from the regular starting
 Use Node 22, zstd and the existing vision virtual environment. Save the official monthly archives in `data/raw/` and compare each input with the [official checksums](https://database.lichess.org/broadcast/sha256sums.txt). Use a clean workspace and a new output filename. A rebuild with different input order, library versions or parameters can change the digest. For example, from the repository root on macOS:
 
 ```sh
-(cd data/raw && shasum -a 256 -c ../broadcast-2026.sha256)
+(cd data/raw && shasum -a 256 -c ../broadcast-*.sha256)
+vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2020-23.ctdb data/raw/lichess_db_broadcast_202[0123]-*.pgn.zst --profile scale
+vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2024-25.ctdb data/raw/lichess_db_broadcast_202[45]-*.pgn.zst --profile scale
 vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2026-Jan-Nov.ctdb data/raw/lichess_db_broadcast_2026-*.pgn.zst --profile scale
-node scripts/verify-library.mjs data/Lichess-2026-Jan-Nov.ctdb
+vision-engine/venv/bin/python scripts/build-library.py data/Lichess-2020-2026.ctdb data/Lichess-2026-Jan-Nov.ctdb data/Lichess-2024-25.ctdb data/Lichess-2020-23.ctdb --profile scale
+node scripts/verify-library.mjs data/Lichess-2020-2026.ctdb
 npm run build --prefix client-ui
+node scripts/verify-archive.mjs
 npm run preview --prefix client-ui -- --host localhost
 # In another terminal with Playwright available
 node scripts/verify-broadcast.mjs
+node scripts/verify-history.mjs
 ```
 
-The localLibrary settings in [storage.js](../api-server/config/storage.js) control ratings, maximum indexed ply, replay caps and file budgets. Full games remain replayable beyond the indexed portion. Use separate seasonal files for larger archives. The build needs extra temporary disk space and memory to sort the index.
+Merging retains the first copy of each move sequence, ignores the result for deduplication and recalculates reference offsets before capping repeated positions. The localLibrary settings in [storage.js](../api-server/config/storage.js) control ratings, maximum indexed ply, replay caps and file budgets. Full games remain replayable beyond the indexed portion. Use separate seasonal files for larger archives. The build needs extra temporary disk space and memory to sort the index.
 
 ## What a result means
 
-The published index keeps at least one searchable position per game. The original 100-replay cap omitted 406 short games from all results. During the build, each takes a slot at its final position from a game that still has other searchable positions. The build fails if any game remains unreachable. The underlying release file and the number of results per position stay unchanged.
+The published index keeps at least one searchable position per game. A common opening can reach the 100-replay cap before some short games have any references. During the build, each takes a slot at its final position from a game that still has other searchable positions. The build fails if any game remains unreachable. The underlying release file and the number of results per position stay unchanged.
 
 The file begins with counts and attribution, followed by a directory for 65,536 buckets, sorted 14-byte entries and length-prefixed game records. Each entry stores a layout fingerprint, turn and castling flags, record offset and half-move. The browser checks the actual PGN against the indexed position before displaying a result. When no exact match exists it can show the same layout with different rights or turn. Like the server, this ignores move counters and en passant. Results count retained replays, not every occurrence. A match demonstrates a possible history. A miss does not establish that a position never happened.
