@@ -31,6 +31,12 @@ Defer large corpus imports until measured coverage justifies them. Never present
 
 ## Resume here
 
+**Recognition and historical search.** The browser reads visible lowercase file labels at crop confirmation, leaving uncertain boards to the server and manual orientation toggle. See [evaluation results and limits](../vision-engine/tests/eval/README.md). First and second production scanner trials with generated boards took 20.0 and 2.2 seconds from file selection to review. They do not isolate provider startup. Begin the existing rate-limited health check on opening the file picker. No background polling added.
+
+The [combined archive](LOCAL_LIBRARY.md) contains 1,183,712 searchable games, 80,774,430 positions and 89,997,783 links. Local `node scripts/verify-classics.mjs` compared the previous broadcast file with the combined index. Exact positions from the imported scores rose from 5/157 to 157/157 at ply 30 with more than ten pieces, and from 0/45 to 45/45 at the first ply from 40 with ten or fewer pieces. This checks retrieval of known scores. General puzzle coverage and physical-device performance remain **not measured**. Next, evaluate consented phone captures and independently labeled stylized sets, especially Horsey.
+
+**Previous release**
+
 **Sandbox and archive expansion.** The player can undo and redo board edits and moves, jump through the ledger, then branch by playing a different move. A new FEN starts a new line. Local Chromium at 1280px and 390px passed d4, d5, rewind, c4, castling restoration and search reset. Use `node scripts/verify-history.mjs` with an optional site URL.
 
 **Local archive audit.** All 83 monthly checksums match the January 2020 to November 2026 Lichess export. The scale build contains 1,183,554 reachable games, 80,764,963 indexed positions and 89,987,219 links. Local Chromium found 100 retained e4 results in two requests (145,118 decoded bytes) at each width with zero archive requests before search. For an independent record count and a replay per year, run `node scripts/verify-archive.mjs` after [building the index](LOCAL_LIBRARY.md). Optionally pass a deployment URL and the prior .ctdb path. This samples known games. Coverage of arbitrary user screenshots is **not measured**. The PostgreSQL similarity corpus is separate.

@@ -11,7 +11,7 @@ ChessTrace is a chess study app that connects a position on your screen to games
 ## What you can do
 
 - **Origin Lens** reconstructs a board from a screenshot, compares 35 flat piece sets, and flags squares that need review. You can correct pieces, orientation, side to move, and castling rights before searching.
-- **[Automatic broadcast search](docs/LOCAL_LIBRARY.md)** checks 1,183,554 games in Lens and Sandbox. Searches fetch small sections of the archive when needed. No database download or file selection is required.
+- **[Automatic broadcast search](docs/LOCAL_LIBRARY.md)** checks 1,183,712 games, including 158 Fischer and Tal classics, in Lens and Sandbox. Searches fetch small sections of the archive when needed. No database download or file selection is required.
 - **Sandbox** lets you set up a board, undo or redo edits and moves, jump to a move to explore a different continuation, analyze the position with Stockfish, and find similar positions. Filter results by opening or decade and replay a matched game from its matching move.
 - **Turning Points** accepts a Lichess game link, a completed Chess.com game, or pasted PGN. It analyzes the moves in a browser worker and surfaces up to three of the largest evaluation drops as puzzles.
 - **Twin Game** compares your opening with the corpus and replays the closest match from the shared position.

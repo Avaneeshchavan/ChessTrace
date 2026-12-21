@@ -33,7 +33,9 @@ async function loadGame(readRecord, reference, layout) {
   const record = JSON.parse(decoder.decode(await readRecord(offset)));
   check(Array.isArray(record) && record.length === 7 && record.every(field => typeof field === 'string'));
   const [whiteName, blackName, event, date, result, source, pgn] = record;
-  check(source.startsWith('https://lichess.org/broadcast/') && halfMove > 0 && pgn.length <= 12000);
+  const credited = source.startsWith('https://lichess.org/broadcast/') ||
+    source.startsWith('https://github.com/brianerdelyi/ChessPGN/blob/');
+  check(credited && halfMove > 0 && pgn.length <= 12000);
   const rights = [...'KQkq'].filter((_, i) => state & (2 << i)).join('') || '-';
   const fenCore = [layout, state & 1 ? 'b' : 'w', rights].join(' ');
   // Never present a hash hit as evidence without verifying the recorded moves.

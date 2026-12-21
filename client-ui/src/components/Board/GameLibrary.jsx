@@ -37,7 +37,7 @@ export function BroadcastResults({ matches, replayFirst = false }) {
 
   const size = 5;
   return <section ref={panel} aria-label="Broadcast games" className="my-3 scroll-mt-24 space-y-3 text-sm">
-    <p className="text-xs text-slate-500">Searched {matches.corpusGames.toLocaleString()} broadcast games</p>
+    <p className="text-xs text-slate-500">Searched {matches.corpusGames.toLocaleString()} games across broadcasts and classics</p>
     <p role="status" className="text-accent">{matches.exact ? 'Exact position' : 'Piece layout only'} · {matches.count} available {matches.count === 1 ? 'replay' : 'replays'}</p>
     {!matches.exact && <p>The turn or castling rights differ from your board.</p>}
     {replay && <GameReplay key={replay.id} match={replay} />}
@@ -62,6 +62,7 @@ export function BroadcastResults({ matches, replayFirst = false }) {
     </div>}
     {busy && <p role="status">Loading games…</p>}
     {error && <p role="alert">Could not load that page. Try again.</p>}
-    <p className="text-xs text-slate-500">Main lines adapted from <a className="underline" href="https://database.lichess.org/#broadcasts">Lichess broadcasts</a> · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+    <p className="text-xs text-slate-500">Main lines adapted from <a className="underline" href="https://database.lichess.org/#broadcasts">Lichess broadcasts</a> · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+      {' · '}<a className="underline" href="https://github.com/brianerdelyi/ChessPGN">ChessPGN classics</a> (CC0)</p>
   </section>;
 }

@@ -107,7 +107,45 @@ def parse(raw):
         return None
 
 
-def merge_libraries(paths, games, keys, profile):
+CLASSIC_SOURCE = "https://github.com/brianerdelyi/ChessPGN/blob/"
+MIXED_CREDITS = CREDITS + b" | Classics: https://github.com/brianerdelyi/ChessPGN (CC0)"
+
+
+def append_classics(path, seen, games, keys, profile):
+    configure(profile)
+    duplicates = 0
+    for record in json.loads(path.read_text(encoding="utf-8")):
+        _, _, _, _, result, source, pgn = record
+        game = chess.pgn.read_game(io.StringIO(pgn))
+        if (not source.startswith(CLASSIC_SOURCE) or not game or game.errors or profile["minRating"]
+                or game.headers["Result"] != result or result not in ("1-0", "0-1", "1/2-1/2")):
+            raise ValueError("Invalid or ineligible classic game")
+        board = chess.Board()
+        line = MainLine()
+        for move in game.mainline_moves():
+            if not board.is_legal(move):
+                raise ValueError("Illegal classic move")
+            line.visit_move(board, move)
+            board.push(move)
+            line.visit_board(board)
+        if not line.keys:
+            raise ValueError("Empty game")
+        identity = sha256(pgn.rsplit(" ", 1)[0].encode()).digest()
+        if identity in seen:
+            duplicates += 1
+            continue
+        seen.add(identity)
+        offset = games.tell()
+        raw = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()
+        games.write(struct.pack(">H", len(raw)) + raw)
+        for (key, state), ply in line.keys.items():
+            keys.write(key + struct.pack(">BIB", state, offset, ply))
+        if games.tell() + keys.tell() > profile["maxBytes"]:
+            raise ValueError("Merged library exceeds profile budget")
+    return duplicates
+
+
+def merge_libraries(paths, games, keys, profile, classics=None):
     """Rebase references from seasonal CTDB exports built with the same profile."""
     seen = set()
     duplicates = 0
@@ -152,6 +190,8 @@ def merge_libraries(paths, games, keys, profile):
                 rows.tofile(keys)
                 if games.tell() + keys.tell() > profile["maxBytes"]:
                     raise ValueError("Merged library exceeds profile budget")
+    if classics:
+        duplicates += append_classics(classics, seen, games, keys, profile)
     return len(seen), duplicates
 
 
@@ -183,7 +223,7 @@ def write_library(output, paths, profile, workers):
         finish_library(output, temp, profile, len(seen), skipped, duplicates)
 
 
-def finish_library(output, temp, profile, count, skipped, duplicates):
+def finish_library(output, temp, profile, count, skipped, duplicates, credits=CREDITS):
     if not count:
         raise ValueError("No valid broadcast games")
     rows = np.fromfile(temp / "keys", dtype=ENTRY)
@@ -202,7 +242,7 @@ def finish_library(output, temp, profile, count, skipped, duplicates):
     directory = np.bincount((rows["key"] >> 48).astype(np.int32), minlength=65536)
     with (temp / "index").open("wb") as out, (temp / "games").open("rb") as games:
         out.write(MAGIC + struct.pack(">III", count, distinct, len(rows)))
-        out.write(CREDITS.ljust(256, b"\0"))
+        out.write(credits.ljust(256, b"\0"))
         np.concatenate(([0], directory.cumsum())).astype(">u4").tofile(out)
         rows.tofile(out)
         shutil.copyfileobj(games, out)
@@ -219,7 +259,10 @@ if __name__ == "__main__":
     parser.add_argument("archives", type=Path, nargs="+")
     parser.add_argument("--profile", choices=("mvp", "scale"), default="mvp")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--classics", type=Path, help="Append verified CC0 main lines to a broadcast CTDB merge")
     args = parser.parse_args()
+    if args.classics and not all(p.suffix == ".ctdb" for p in args.archives):
+        parser.error("--classics requires broadcast CTDB inputs")
     if args.output.suffix != ".ctdb" or args.output.exists():
         parser.error("Choose a new .ctdb file")
     config = subprocess.check_output(["node", "-e",
@@ -230,8 +273,8 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory(dir=args.output.parent, prefix=".ctdb-") as work:
             temp = Path(work)
             with (temp / "games").open("wb") as games, (temp / "keys").open("wb") as keys:
-                count, duplicates = merge_libraries(args.archives, games, keys, profile)
-            finish_library(args.output, temp, profile, count, 0, duplicates)
+                count, duplicates = merge_libraries(args.archives, games, keys, profile, args.classics)
+            finish_library(args.output, temp, profile, count, 0, duplicates, MIXED_CREDITS if args.classics else CREDITS)
     elif any(path.suffix == ".ctdb" for path in args.archives):
         parser.error("Use all .ctdb files or all .pgn.zst files")
     else:
