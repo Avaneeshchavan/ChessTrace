@@ -6,7 +6,7 @@ const corners = { nw: 'Top left', ne: 'Top right', sw: 'Bottom left', se: 'Botto
 const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const distance = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function BoardCrop({ preview, proposal, offline, onConfirm }) {
+export function BoardCrop({ preview, proposal, offline, onConfirm, onServer }) {
   const { width, height, fallback } = proposal;
   const [crop, setCrop] = useState(proposal.crop);
   const image = useRef(null);
@@ -60,6 +60,10 @@ export function BoardCrop({ preview, proposal, offline, onConfirm }) {
       : fitCrop({ ...current, x: current.x + dx, y: current.y + dy }, width, height));
   }
 
+  function confirmedCrop() {
+    return { ...crop, orientation: readFileOrder(image.current, crop, width, height) };
+  }
+
   return <section className="ct-panel space-y-3 p-3" aria-label="Crop the chessboard">
     <h2 className="font-semibold">Crop the chessboard</h2>
     {fallback && <p role="status" className="text-sm text-amber-700">The scanner could not find the board edges. A centered crop is shown. Adjust or confirm the crop before scanning.</p>}
@@ -78,9 +82,8 @@ export function BoardCrop({ preview, proposal, offline, onConfirm }) {
           onPointerDown={event => begin(event, key)} onKeyDown={event => keyboard(event, key)} />)}
       </div>
     </div>
-    <button type="button" className="ct-button" disabled={offline} onClick={() => onConfirm({
-      ...crop, orientation: readFileOrder(image.current, crop, width, height),
-    })}>Looks right</button>
+    <button type="button" className="ct-button" disabled={offline} onClick={() => onConfirm(confirmedCrop())}>Looks right</button>
     <button type="button" className="ct-quiet ml-2" onClick={() => setCrop(proposal.crop)}>Reset crop</button>
+    {onServer && <button type="button" className="ct-quiet mt-2" disabled={offline} onClick={() => onServer(confirmedCrop())}>Use server scanner</button>}
   </section>;
 }

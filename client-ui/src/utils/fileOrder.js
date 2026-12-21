@@ -64,7 +64,17 @@ export function readFileOrder(image, { x, y, size }, width, height) {
   if (!image?.complete || image.naturalWidth !== width || image.naturalHeight !== height || size < 240) return null;
   // Only read a thin strip of the already decoded preview, even on high-DPI phones.
   try {
-    return readStrip(image, { x, y, size });
+    const first = readStrip(image, { x, y, size });
+    if (first) return first;
+    const votes = new Set();
+    const step = Math.max(1, Math.round(size / 350));
+    for (const dy of [-step*2, -step, step, step*2]) {
+      const adjusted = y + dy;
+      if (adjusted < 0 || adjusted + size > height) continue;
+      const order = readStrip(image, { x, y: adjusted, size });
+      if (order) votes.add(order);
+    }
+    return votes.size === 1 ? [...votes][0] : null;
   } catch {
     // A blocked canvas must never prevent a normal server scan.
     return null;

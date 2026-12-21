@@ -8,6 +8,7 @@ import { searchBroadcasts } from '../utils/gameLibrary';
 import { BoardCrop } from '../components/Board/BoardCrop';
 import { ScreenshotReview } from '../components/Board/ScreenshotReview';
 import { useOnline } from '../hooks/useOnline';
+import { locateScreenshot, recognizeScreenshot } from '../utils/browserRecognition';
 import { takeSharedImage } from '../utils/sharedImage';
 
 import { API_BASE_URL as API_URL, VISION_ENGINE_URL as VISION_URL } from '../config/api';
@@ -65,13 +66,13 @@ export default function OriginLens({ sample = false }) {
     return () => clearInterval(timer);
   }, [scanStarted]);
 
-  const scanFile = useCallback(async (file, expectedFen, crop = null) => {
+  const scanFile = useCallback(async (file, expectedFen, crop = null, server = false) => {
     if (!file) return;
     requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
-    lastUpload.current = { file, expectedFen, crop };
-    wakeScanner(VISION_URL);
+    lastUpload.current = { file, expectedFen, crop, server };
+    if (server) wakeScanner(VISION_URL);
     setScanError(null);
     setScanCancelled(false);
     setElapsed(0);
@@ -87,15 +88,20 @@ export default function OriginLens({ sample = false }) {
     setVisionResult(null);
     setPhase(crop ? 'uploading' : 'locating');
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const path = crop ? '/parse-screenshot?' + new URLSearchParams({
-        x: crop.x, y: crop.y, width: crop.size, height: crop.size,
-        ...(crop.orientation && { manual_orientation: crop.orientation }),
-      }) : '/locate-board';
-      const response = await fetchService(VISION_URL, path, { method: 'POST', body: formData, signal: request.signal },
-        { timeoutMs: 90_000, skipHealth: true });
-      const result = await response.json();
+      let result;
+      if (!server) {
+        result = crop ? await recognizeScreenshot(file, crop, request.signal) : await locateScreenshot(file, request.signal);
+      } else {
+        const formData = new FormData();
+        formData.append('file', file);
+        const path = crop ? '/parse-screenshot?' + new URLSearchParams({
+          x: crop.x, y: crop.y, width: crop.size, height: crop.size,
+          ...(crop.orientation && { manual_orientation: crop.orientation }),
+        }) : '/locate-board';
+        const response = await fetchService(VISION_URL, path, { method: 'POST', body: formData, signal: request.signal },
+          { timeoutMs: 90_000, skipHealth: true });
+        result = await response.json();
+      }
       if (request.signal.aborted) return;
       if (!crop) {
         setProposal(result);
@@ -176,7 +182,6 @@ export default function OriginLens({ sample = false }) {
   }, []);
 
   async function scanSample() {
-    wakeScanner(VISION_URL);
     setWalkthrough(false);
     setErrorMessage('');
     setScanError(null);
@@ -198,9 +203,9 @@ export default function OriginLens({ sample = false }) {
     }
   }
 
-  async function confirmCrop(crop) {
+  async function confirmCrop(crop, server = false) {
     const { file, expectedFen } = lastUpload.current;
-    const vision = await scanFile(file, expectedFen, crop);
+    const vision = await scanFile(file, expectedFen, crop, server);
     if (expectedFen && vision?.fen === expectedFen) await searchPosition(expectedFen, true);
   }
 
@@ -230,9 +235,14 @@ export default function OriginLens({ sample = false }) {
 
   function retryScan() {
     if (!lastUpload.current) { scanSample(); return; }
-    const { file, expectedFen } = lastUpload.current;
-    if (lastUpload.current.crop) confirmCrop(lastUpload.current.crop);
-    else scanFile(file, expectedFen);
+    const { file, expectedFen, crop, server } = lastUpload.current;
+    if (crop) confirmCrop(crop, server);
+    else scanFile(file, expectedFen, null, server);
+  }
+
+  function useServerScanner() {
+    const previous = lastUpload.current;
+    if (previous) scanFile(previous.file, previous.expectedFen, previous.crop, true);
   }
 
   const handleDrop = useCallback((e) => {
@@ -282,7 +292,7 @@ export default function OriginLens({ sample = false }) {
             onDragOver={event => { event.preventDefault(); if (!uploadDisabled) setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}>
             <button type="button" className="lens-upload-action" data-dragging={dragOver}
-              disabled={uploadDisabled} onClick={() => { wakeScanner(VISION_URL); fileRef.current?.click(); }}>
+              disabled={uploadDisabled} onClick={() => fileRef.current?.click()}>
               {uploading ? <Loader2 size={22} className="text-accent animate-spin" aria-hidden="true" /> : <Upload size={22} className="text-accent" aria-hidden="true" />}
               <span className="font-semibold">{uploading ? 'Reading the screenshot…' : previewUrl ? 'Replace screenshot' : 'Upload a board screenshot'}</span>
               {!visionResult && <span className="text-xs text-slate-500">Drop or choose a PNG, JPEG, or WebP · up to 8 MiB</span>}
@@ -290,7 +300,7 @@ export default function OriginLens({ sample = false }) {
             <input ref={fileRef} type="file" aria-label="Board screenshot" accept="image/png,image/jpeg,image/webp"
               className="hidden" onChange={handleFileSelect} />
             <div className="lens-camera">
-              <button type="button" className="ct-quiet" disabled={uploadDisabled} onClick={() => { wakeScanner(VISION_URL); cameraRef.current?.click(); }}>
+              <button type="button" className="ct-quiet" disabled={uploadDisabled} onClick={() => cameraRef.current?.click()}>
                 <Camera size={18} aria-hidden="true" /> Take a photo
               </button>
               <input ref={cameraRef} type="file" aria-label="Camera image" accept="image/*" capture="environment"
@@ -322,15 +332,16 @@ export default function OriginLens({ sample = false }) {
             {!walkthrough && visionResult?.fen === sampleFen && <p className="mt-2 text-sm">Piece placement matches the example. Review any flagged squares before searching again.</p>}
           </div>}
 
-          {phase === 'crop' && <BoardCrop preview={previewUrl} proposal={proposal} offline={!online} onConfirm={confirmCrop} />}
+          {phase === 'crop' && <BoardCrop preview={previewUrl} proposal={proposal} offline={!online} onConfirm={confirmCrop} onServer={crop => confirmCrop(crop, true)} />}
           {proposal && visionResult && phase !== 'crop' && !walkthrough && <button type="button" className="ct-quiet"
             onClick={() => { clearSearch(); setPhase('crop'); }}>Adjust crop</button>}
           {(uploading || scanError || scanCancelled) && <div className="ct-panel space-y-2 p-3 text-sm">
             {uploading && <p role="status">{elapsed >= 3
-              ? `Taking longer than usual (${elapsed} s). The first scan after inactivity can take about a minute.`
+              ? `Taking longer than usual (${elapsed} s). You can cancel and try again or choose the server scanner.`
               : 'Reading the board…'}</p>}
             {uploading && <button type="button" className="ct-quiet" onClick={cancelScan}>Cancel scan</button>}
             {scanError && <p role="alert">{scanError.message}</p>}
+            {scanError && lastUpload.current && !lastUpload.current.server && <button type="button" className="ct-quiet" disabled={!online} onClick={useServerScanner}>Use server scanner</button>}
             {scanCancelled && <p role="status">Scan canceled. Your screenshot is still here.</p>}
             {!uploading && <button type="button" className="ct-quiet" disabled={!online} onClick={retryScan}>Retry scan</button>}
           </div>}
@@ -348,6 +359,10 @@ export default function OriginLens({ sample = false }) {
 
           {visionResult && phase !== 'crop' && (
             <>
+              {visionResult.local && <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span role="status">Scanned on this device</span>
+                <button type="button" className="ct-quiet" disabled={!online || phase === 'searching'} onClick={useServerScanner}>Use server scanner</button>
+              </div>}
               {visionResult.warnings?.map(warning => {
                 const crop = warning.includes('centered square crop');
                 const orientation = /coordinate labels|manual_orientation/.test(warning);
@@ -362,7 +377,7 @@ export default function OriginLens({ sample = false }) {
                     : <a href={orientation ? '#review-orientation' : '#detected-board'} className="mt-2 inline-block underline">{orientation ? 'Check orientation' : 'Review board'}</a>}
                 </div>;
               })}
-              <ScreenshotReview key={walkthrough ? 'walkthrough' : previewUrl} result={visionResult} searching={phase === 'searching'} offline={!online} onSearch={searchPosition} onEdit={clearSearch}
+              <ScreenshotReview key={walkthrough ? 'walkthrough' : previewUrl + (visionResult.local ? '-local' : '-server')} result={visionResult} searching={phase === 'searching'} offline={!online} onSearch={searchPosition} onEdit={clearSearch}
                 knownMetadata={walkthrough || (sample && visionResult.fen === sampleFen)} onPositionChange={setManualFen} />
             </>
           )}
