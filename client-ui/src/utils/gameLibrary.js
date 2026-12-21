@@ -99,10 +99,11 @@ export async function searchBroadcasts(fen, signal) {
     return pending.get(index);
   }
   const matches = await search(fen, async prefix => {
-    const bytes = await block('i' + (prefix >> 4), deadline);
-    const directory = new DataView(bytes, (prefix & 15) * 4, 8);
+    const group = archive.bucketsPerIndex;
+    const bytes = await block('i' + Math.floor(prefix / group), deadline);
+    const directory = new DataView(bytes, (prefix % group) * 4, 8);
     const start = directory.getUint32(0), end = directory.getUint32(4);
-    return new DataView(bytes, 68 + start * entrySize, (end - start) * entrySize);
+    return new DataView(bytes, (group + 1) * 4 + start * entrySize, (end - start) * entrySize);
   }, async (offset, pageSignal) => {
     const index = Math.floor(offset / archive.blockBytes);
     const within = offset % archive.blockBytes;

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { DEFAULT_POSITION } from 'chess.js';
+import { useBoardHistory } from '../../hooks/useBoardHistory';
+import { HistoryControls } from './HistoryControls';
 import { Board } from './Board';
-import { availableCastling, enPassantTargets, initialSquares, reviewPosition, rotateSquares, SQUARES } from '../../utils/screenshotPosition';
+import { availableCastling, enPassantTargets, initialSquares, positionForManualSetup, reviewPosition, rotateSquares, SQUARES } from '../../utils/screenshotPosition';
 
 const PIECES = {
   wK: 'White king', wQ: 'White queen', wR: 'White rook', wB: 'White bishop', wN: 'White knight', wP: 'White pawn',
@@ -11,12 +14,15 @@ const PIECES = {
 
 export function ScreenshotReview({ result, searching, offline, onSearch, onEdit = () => {}, onPositionChange, manual = false, knownMetadata = false }) {
   const { token } = useAuth();
-  const [squares, setSquares] = useState(() => initialSquares(result));
-  const [turn, setTurn] = useState(() => result.fen.split(' ')[1] === 'b' ? 'b' : 'w');
-  const [rights, setRights] = useState(() => manual || knownMetadata ? result.fen.split(' ')[2] || '-' : '-');
-  const [enPassant, setEnPassant] = useState(() => result.fen.split(' ')[3] || '-');
+  const history = useBoardHistory(() => ({
+    squares: initialSquares(result),
+    turn: result.fen.split(' ')[1] === 'b' ? 'b' : 'w',
+    rights: manual || knownMetadata ? result.fen.split(' ')[2] || '-' : '-',
+    enPassant: result.fen.split(' ')[3] || '-',
+    orientation: result.orientation === 'black_bottom' ? 'black' : 'white',
+  }), editMetadata);
+  const { squares, turn, rights, enPassant, orientation } = history.current;
   const [confirmed, setConfirmed] = useState(knownMetadata);
-  const [orientation, setOrientation] = useState(() => result.orientation === 'black_bottom' ? 'black' : 'white');
   const [selected, setSelected] = useState(null);
   const [focused, setFocused] = useState(null);
   const tiles = useRef(new Map());
@@ -32,18 +38,18 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
     onEdit();
   }
 
+  function edit(changes) {
+    history.append({ ...history.current, ...changes });
+  }
+
   function setPiece(piece) {
-    setSquares(prev => ({ ...prev, [selected]: { piece, flagged: false } }));
-    editMetadata();
+    edit({ squares: { ...squares, [selected]: { piece, flagged: false } } });
   }
 
   function flipDetection() {
-    setSquares(rotateSquares);
-    setOrientation(current => current === 'white' ? 'black' : 'white');
-    setRights('-');
+    edit({ squares: rotateSquares(squares), orientation: orientation === 'white' ? 'black' : 'white',
+      rights: '-', enPassant: '-' });
     setSelected(null);
-    setEnPassant('-');
-    editMetadata();
   }
 
   return (
@@ -95,6 +101,12 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
           })}
         </div>
       </div>
+      <HistoryControls history={history}>
+        {manual && <button type="button" className="ct-quiet" onClick={() => {
+          edit({ squares: initialSquares(positionForManualSetup(DEFAULT_POSITION)), turn: 'w', rights: 'KQkq', enPassant: '-' });
+          setSelected(null);
+        }}>Starting position</button>}
+      </HistoryControls>
       {selected && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label htmlFor="detected-piece" className="font-medium">Piece on {selected}</label>
@@ -123,7 +135,7 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
         {!manual && <p className="text-slate-600">A screenshot can’t tell whose turn it is, whether castling is still allowed, or what the last move was. Exact search uses the turn and castling rights.</p>}
         <label className="font-medium">
           Side to move{' '}
-          <select value={turn} onChange={event => { setTurn(event.target.value); setEnPassant('-'); editMetadata(); }}
+          <select value={turn} onChange={event => edit({ turn: event.target.value, enPassant: '-' })}
             className="rounded border border-slate-300 bg-white p-1">
             <option value="w">White</option>
             <option value="b">Black</option>
@@ -137,10 +149,9 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
               <label key={flag} className="inline-flex items-center gap-1">
                 <input type="checkbox" disabled={!available.includes(flag)}
                   checked={available.includes(flag) && rights.includes(flag)}
-                  onChange={event => {
-                    setRights(event.target.checked ? rights.replace('-', '') + flag : rights.replace(flag, ''));
-                    editMetadata();
-                  }} />
+                  onChange={event => edit({
+                    rights: event.target.checked ? rights.replace('-', '') + flag : rights.replace(flag, ''),
+                  })} />
                 {label}
               </label>
             ))}
@@ -148,7 +159,7 @@ export function ScreenshotReview({ result, searching, offline, onSearch, onEdit 
         </div>
         <label className="block font-medium">
           En passant target{' '}
-          <select value={fen.split(' ')[3]} onChange={event => { setEnPassant(event.target.value); editMetadata(); }}
+          <select value={fen.split(' ')[3]} onChange={event => edit({ enPassant: event.target.value })}
             className="rounded border border-slate-300 bg-white p-1">
             <option value="-">None or unknown</option>
             {enPassantTargets(squares, turn).map(square => <option key={square} value={square}>{square}</option>)}

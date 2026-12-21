@@ -15,6 +15,8 @@ import { useStockfish } from '../hooks/useStockfish';
 import { inspectSandboxFen } from '../utils/sandboxPosition';
 import { API_BASE_URL } from '../config/api';
 import { positionForManualSetup } from '../utils/screenshotPosition';
+import { useBoardHistory } from '../hooks/useBoardHistory';
+import { HistoryControls } from '../components/Board/HistoryControls';
 import { useOnline } from '../hooks/useOnline';
 
 export default function Sandbox() {
@@ -22,8 +24,9 @@ export default function Sandbox() {
   const { state } = useLocation();
   const { token } = useAuth();
   const [manual, setManual] = useState(params.get('setup') === '1');
-  const [fen, setFen] = useState(state?.practiceFen ?? DEFAULT_POSITION);
-  const [moves, setMoves] = useState([]);
+  const history = useBoardHistory(() => ({ fen: state?.practiceFen ?? DEFAULT_POSITION }), clearPositionState);
+  const { fen, move: last } = history.current;
+  const moves = useMemo(() => history.steps.slice(1).map(step => step.move), [history.steps]);
   const [moveError, setMoveError] = useState('');
   const [result, setResult] = useState(null);
   const [searchError, setSearchError] = useState('');
@@ -36,14 +39,12 @@ export default function Sandbox() {
 
   useEffect(() => () => request.current?.abort(), []);
 
-  function changeFen(value, move) {
+  function clearPositionState() {
     request.current?.abort();
     setResult(null);
     setSearchError('');
     setSearching(false);
     setMoveError('');
-    setFen(value);
-    setMoves(previous => move ? [...previous, move] : []);
   }
 
   function movePiece(orig, dest) {
@@ -51,7 +52,8 @@ export default function Sandbox() {
     try {
       const chess = new Chess(position.fen);
       const move = chess.move({ from: orig, to: dest, promotion: 'q' });
-      changeFen(chess.fen(), move);
+      if (history.steps[history.index + 1]?.move.lan === move.lan) history.select(history.index + 1);
+      else history.append({ fen: chess.fen(), move });
       return true;
     } catch {
       setMoveError('That move is illegal in this position.');
@@ -92,22 +94,27 @@ export default function Sandbox() {
         <p>Play through a position, compare matches, and explore the next move.</p>
       </header>
       {manual ? <ScreenshotReview manual result={positionForManualSetup(state?.boardFen)}
-        onSearch={value => { changeFen(value); setManual(false); }} /> :
+        onSearch={value => { history.reset({ fen: value }); setManual(false); }} /> :
       <div className="sandbox-layout">
         <section className="sandbox-board min-w-0 space-y-4">
           <details className="sandbox-position">
             <summary>Load a position (FEN)</summary>
             <label className="mt-2 block text-sm font-medium">Position code
               <span className="block text-sm font-normal text-slate-500">Paste a FEN to explore a specific position.</span>
-              <input type="text" value={fen} onChange={event => changeFen(event.target.value)}
+              <input type="text" value={fen} onChange={event => history.reset({ fen: event.target.value })}
                 className="mt-1 w-full rounded-md border border-slate-300 p-2 font-mono text-xs" />
             </label>
           </details>
           {position.error && <p role="status" className="text-sm text-red-700">{position.error} Matching games is unavailable until the position is valid.</p>}
           <div className="sandbox-play-area max-w-xl">
-            <Board fen={position.chess?.fen() ?? '8/8/8/8/8/8/8/8'} onMove={movePiece}
+            <Board fen={position.chess?.fen() ?? '8/8/8/8/8/8/8/8'} onMove={movePiece} lastMove={last ? [last.from, last.to] : []}
               interactive={!position.error} turnColor={position.chess?.turn() === 'b' ? 'black' : 'white'} viewOnly />
           </div>
+          <HistoryControls history={history}>
+            <span className="ml-auto text-sm text-slate-600" role="status">
+              {position.chess && (position.chess.turn() === 'w' ? 'White' : 'Black')} {position.chess && 'to move'}
+            </span>
+          </HistoryControls>
           {moveError && <p role="status" className="text-sm text-red-700">{moveError}</p>}
           <button type="button" onClick={search} disabled={!online || !!position.error || searching}
             className="ct-button">
@@ -120,7 +127,7 @@ export default function Sandbox() {
             : `${result.replayCount ?? result.matches.length} replays returned`}.</p>}
         </section>
         <section className="space-y-3">
-          <div className="ct-panel"><MoveLedger moves={moves} heading="h2" /></div>
+          <div className="ct-panel"><MoveLedger moves={moves} ply={history.index} onSelect={history.select} heading="h2" /></div>
           <div className="ct-panel sandbox-analysis">
             <button type="button" className="ct-quiet" aria-expanded={analyzing}
               onClick={() => setAnalyzing(value => !value)}>{analyzing ? 'Stop analysis' : 'Start Stockfish analysis'}</button>
