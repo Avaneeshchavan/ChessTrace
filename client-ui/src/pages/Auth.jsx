@@ -25,7 +25,11 @@ export default function Auth() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [accountDeleted] = useState(() => sessionStorage.getItem('chesstrace-account-deleted') === '1');
-  useEffect(() => { sessionStorage.removeItem('chesstrace-account-deleted'); }, []);
+  const [sessionsRevoked] = useState(() => sessionStorage.getItem('chesstrace-sessions-revoked') === '1');
+  useEffect(() => {
+    sessionStorage.removeItem('chesstrace-account-deleted');
+    sessionStorage.removeItem('chesstrace-sessions-revoked');
+  }, []);
   const connecting = status === 'checking';
   const showConnectionError = status === 'error' && !error;
   const showConnecting = !error && loading && connecting;
@@ -95,6 +99,8 @@ export default function Auth() {
             <h1 id="auth-title" className="ct-display">{isLogin ? 'Welcome back.' : 'Create your account.'}</h1>
             <p className="auth-description">{isLogin ? 'Sign in to continue studying.' : 'Save positions and keep track of your practice.'}</p>
             {accountDeleted && <p role="status" className="auth-status">Your account was deleted.</p>}
+            {state?.recovered && <p role="status" className="auth-status">Password reset. Sign in with your new password.</p>}
+            {(sessionsRevoked || state?.revoked) && <p role="status" className="auth-status">All sessions signed out. Sign in again.</p>}
 
             {!online && <p role="status" className="auth-status">Reconnect to sign in or create an account.</p>}
             {online && showConnecting && (
@@ -144,6 +150,7 @@ export default function Auth() {
                 {loading ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
               </button>
             </form>
+            {isLogin && <Link className="auth-sample" to="/recover">Recover with a saved code</Link>}
             <Link className="auth-sample" to="/sample"><Play size={15} aria-hidden="true" /> Trace a sample board without an account</Link>
           </section>
         </div>

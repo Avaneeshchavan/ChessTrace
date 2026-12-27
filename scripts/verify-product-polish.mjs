@@ -46,10 +46,15 @@ async function setup() {
   assert.equal((await change(password, 'short')).status, 400);
   const next = 'Another synthetic passphrase';
   assert.equal((await change('incorrect password', next)).status, 401);
-  assert.ok((await change(password, next)).ok);
+  const changed = await change(password, next);
+  assert.ok(changed.ok);
+  assert.equal((await request('/api/users/me/summary', 'GET', undefined, user.token)).status, 401);
+  user.token = (await changed.json()).token;
   assert.equal((await request('/api/auth/login', 'POST', { email: user.user.email, password })).status, 401);
   assert.ok((await request('/api/auth/login', 'POST', { email: user.user.email, password: next })).ok);
-  assert.ok((await change(next, password)).ok);
+  const restored = await change(next, password);
+  assert.ok(restored.ok);
+  user.token = (await restored.json()).token;
   const saved = await request('/api/vault', 'POST', { fen: puzzleFen, solutionPgn: '1... e5', tags: ['Opening'] }, user.token);
   assert.equal(saved.status, 201);
   const { puzzle } = await saved.json();

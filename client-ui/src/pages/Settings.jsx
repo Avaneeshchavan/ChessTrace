@@ -6,10 +6,11 @@ import { validatePassword } from '../utils/validation';
 import { Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useServiceHealth } from '../hooks/useServiceHealth';
+import { AccountSecurity } from '../components/AccountSecurity';
 import { DeleteAccount } from '../components/DeleteAccount';
 
 export default function Settings() {
-  const { token, user, updateUser, logout } = useAuth();
+  const { token, user, updateUser, logout, replaceToken } = useAuth();
   const { status } = useServiceHealth(API_BASE_URL);
   const [summary, setSummary] = useState(null);
   const [loadingSummary, setLoadingSummary] = useState(true);
@@ -39,7 +40,7 @@ export default function Settings() {
           headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
         }, { accepted: [401] });
         if (res.status === 401) {
-          if (mounted) logout();
+          if (mounted && localStorage.getItem('token') === token) logout();
           throw new Error('Session expired');
         }
         if (!res.ok) throw new Error('Failed to load account summary');
@@ -137,7 +138,10 @@ export default function Settings() {
         return;
       }
 
-      // Success
+      // The API revokes the old session version and returns a current token.
+      const data = await res.json();
+      replaceToken(data.token);
+      setSummary(previous => previous ? { ...previous, recoveryCodeCreatedAt: null } : previous);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -292,11 +296,13 @@ export default function Settings() {
                 {savingPassword ? <Loader2 size={16} className="animate-spin" /> : 'Update Password'}
               </button>
               {passwordSuccess && (
-                <span className="text-sm font-medium text-green-600">Password updated</span>
+                <span className="text-sm font-medium text-green-600">Password updated. Old sessions and recovery code revoked.</span>
               )}
             </div>
           </form>
         </div>
+        {summary && <AccountSecurity token={token} logout={logout} recoveryCodeCreatedAt={summary.recoveryCodeCreatedAt}
+          updateRecoveryStatus={createdAt => setSummary(previous => previous ? { ...previous, recoveryCodeCreatedAt: createdAt } : previous)} />}
         <DeleteAccount token={token} logout={logout} />
         <nav className="flex flex-wrap gap-3" aria-label="ChessTrace information">
           <Link className="ct-quiet" to="/about">About and credits</Link>

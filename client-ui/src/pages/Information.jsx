@@ -41,7 +41,7 @@ export function Privacy() {
     <Information title="Privacy">
       <section>
         <h2>Your account and activity</h2>
-        <p>ChessTrace stores your email address, display name, password hash, saved puzzles, review history, move attempts, and activity timestamps. The browser stores your sign-in token and basic profile so you stay signed in on that device.</p>
+        <p>ChessTrace stores your email address, display name, password hash, saved puzzles, review history, move attempts, and activity timestamps. The browser stores your sign-in token and basic profile so you stay signed in on that device. Security stores your session version, a hash of a recovery code if you create one, and temporary pseudonymous rate-limit counters. The recovery code itself is displayed only when generated. Password resets invalidate older sessions.</p>
       </section>
       <section>
         <h2>Screenshots and game imports</h2>
