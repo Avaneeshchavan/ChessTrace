@@ -88,12 +88,24 @@ model User {
   id           String        @id @default(uuid())
   email        String        @unique
   passwordHash String
+  sessionVersion Int @default(0)
+  recoveryCodeHash String?
+  recoveryCodeCreatedAt DateTime?
   displayName  String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   savedPuzzles SavedPuzzle[]
   activityLogs ActivityLog[]
   attempts     Attempt[]
+}
+
+model SecurityRateBucket {
+  id        String   @id
+  count     Int
+  ceiling   Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 model SavedPuzzle {
