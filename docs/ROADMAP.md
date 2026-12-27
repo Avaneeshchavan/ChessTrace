@@ -2,6 +2,10 @@
 
 **Player goal** — “Could this puzzle really happen?” Start with a screenshot or a position, see a recorded game reach it, then practise a better move. One matching game shows a possible history. Several games can reach the same board. A miss only describes the indexed games.
 
+## R11 account security
+
+[Security checks and deployment order](ACCOUNT_SECURITY.md) · [Player walkthrough](USER_GUIDE.md). Local account checks passed. Next, verify physical devices and edge abuse controls. Email deferred by request.
+
 ## Starting point
 
 GitHub main at [4f1d4fe](https://github.com/Avaneeshchavan/ChessTrace/pull/6) includes M1–M9 and [R1 replay](r1/README.md), [R2 resilience](r2/README.md) and [R3 scan recovery](r3/README.md). A merge alone does not establish what is live.
