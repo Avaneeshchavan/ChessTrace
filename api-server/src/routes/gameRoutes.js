@@ -1,5 +1,6 @@
 const express = require('express');
 const axios = require('axios');
+const { rateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -22,7 +23,7 @@ function parseGameUrl(value) {
   return null;
 }
 
-router.post('/fetch', async (req, res) => {
+router.post('/fetch', rateLimit('import'), async (req, res) => {
   const { url, username, month } = req.body ?? {};
   const game = parseGameUrl(url);
   if (!game) return res.status(400).json({ error: 'Enter a public Lichess or Chess.com game URL.' });

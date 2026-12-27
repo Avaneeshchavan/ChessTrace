@@ -28,13 +28,14 @@ test(`register, save, queue and review a puzzle (${live ? 'live' : 'mock'} Prism
   assert.equal(defaults.nextReviewAt.name, 'now');
   assert.equal(fields.find(f => f.name === 'lastReviewedAt').isRequired, false);
   let user;
+  const buckets = new Map();
   let puzzle;
   const activity = [];
   const attempts = new Map();
   const db = live ? new PrismaClient() : {
     user: {
-      findUnique: async () => user ?? null,
-      create: async ({ data }) => (user = { id: 'test-user', ...data }),
+      findUnique: async ({ where }) => user && (where.id ? where.id === user.id : where.email === user.email) ? user : null,
+      create: async ({ data }) => (user = { id: 'test-user', sessionVersion: 0, ...data }),
     },
     savedPuzzle: {
       create: async ({ data }) => (puzzle = {
@@ -72,6 +73,13 @@ test(`register, save, queue and review a puzzle (${live ? 'live' : 'mock'} Prism
       findMany: async ({ where }) => [...attempts.values()].filter(row => row.userId === where.userId && row.createdAt >= where.createdAt.gte),
     },
     $transaction: async fn => fn(db),
+    $queryRaw: async (strings, id, ceiling) => {
+      const count = buckets.get(id) || 0;
+      if (count >= ceiling) return [];
+      buckets.set(id, count + 1);
+      return [{ count: count + 1 }];
+    },
+    securityRateBucket: { deleteMany: async () => ({ count: 0 }) },
   };
   let testUserId;
   if (live) t.after(async () => {
@@ -159,7 +167,7 @@ test(`register, save, queue and review a puzzle (${live ? 'live' : 'mock'} Prism
   const alternative = { attemptId: randomUUID(), moveUci: 'd2d4', usedHint: true, evalLoss: 25, millis: 700 };
   assert.equal((await request(path, 'POST', alternative, null)).status, 401);
   const other = jwt.sign({ id: 'different-user' }, process.env.JWT_SECRET);
-  assert.equal((await request(path, 'POST', alternative, other)).status, 404);
+  assert.equal((await request(path, 'POST', alternative, other)).status, 401);
   assert.equal((await request(path, 'POST', { ...alternative, moveUci: 'd2d5' })).status, 400);
   assert.equal((await request(path, 'POST', { ...alternative, evalLoss: -1 })).status, 400);
   const submitted = await request(path, 'POST', alternative);

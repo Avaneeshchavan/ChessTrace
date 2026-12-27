@@ -26,7 +26,8 @@ app.use(cors({
     if (!origin || allowedOrigins.includes(origin)) callback(null, true);
     else callback(null, false);
   },
-  credentials: true
+  credentials: true,
+  exposedHeaders: ['Retry-After']
 }));
 app.use(express.json());
 

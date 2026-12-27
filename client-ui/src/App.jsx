@@ -7,6 +7,7 @@ import { useOnline } from './hooks/useOnline';
 
 const Shell = lazy(() => import('./components/Shell').then(({ Shell: Component }) => ({ default: Component })));
 const Auth = lazy(() => import('./pages/Auth'));
+const PasswordRecovery = lazy(() => import('./pages/PasswordRecovery'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const OriginLens = lazy(() => import('./pages/OriginLens'));
 const Sandbox = lazy(() => import('./pages/Sandbox'));
@@ -51,6 +52,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/recover" element={<PasswordRecovery />} />
             <Route path="/sample" element={<OriginLens key="sample" sample />} />
             <Route path="/about" element={<About />} />
             <Route path="/privacy" element={<Privacy />} />

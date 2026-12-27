@@ -46,6 +46,12 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('user', JSON.stringify(data.user));
   };
 
+  const replaceToken = useCallback(next => {
+    if (typeof next !== 'string' || !next) throw new Error('No replacement session was returned.');
+    localStorage.setItem('token', next);
+    setToken(next);
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -65,11 +71,12 @@ export const AuthProvider = ({ children }) => {
       clearTimeout(timer);
       if (expiry === null) return;
       const remaining = expiry - Date.now();
-      if (remaining <= 0) logout();
-      else timer = setTimeout(checkExpiry, Math.min(remaining, 2147483647));
+      if (remaining <= 0) {
+        if (localStorage.getItem('token') === token) logout();
+      } else timer = setTimeout(checkExpiry, Math.min(remaining, 2147483647));
     }
     function expired(event) {
-      if (event.detail === token) logout();
+      if (event.detail === token && localStorage.getItem('token') === token) logout();
     }
     checkExpiry();
     window.addEventListener('focus', checkExpiry);
@@ -90,7 +97,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ token, user, login, register, logout, updateUser, replaceToken }}>
       {children}
     </AuthContext.Provider>
   );

@@ -5,6 +5,7 @@ const { checkSyntacticLegality } = require('../legality');
 const { findExactMatch, findSimilarPositions, findGameReplay, fenCoreToFullFen } = require('../search');
 const { positionKey, replayPositionDetails } = require('../compact-position');
 const { computeStructuralVector, sharedStructuralFeatures } = require('../vector');
+const { rateLimit } = require('../middleware/rateLimit');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { analyzeTwinGame, parseTwinGame } = require('../twin-game');
 
@@ -42,6 +43,7 @@ function describeSimilar(fenCore, matches) {
 
 function createSearchRouter(prisma = require('../db')) {
   const router = express.Router();
+  router.use(rateLimit('search', () => null, () => prisma));
 
   router.post('/twin', authMiddleware, async (req, res) => {
     let history;

@@ -21,8 +21,12 @@ function fixture(white, elo, date) {
 
 test('compact search ranks and caps distinct games, verifies replays and preserves HTTP shapes',
   { skip: !process.env.COMPACT_SCRATCH_URL }, async t => {
+    const previousSecret = process.env.JWT_SECRET;
+    process.env.JWT_SECRET = 'local-compact-search-test';
     const previous = process.env.USE_COMPACT_STORAGE;
     t.after(() => {
+      if (previousSecret === undefined) delete process.env.JWT_SECRET;
+      else process.env.JWT_SECRET = previousSecret;
       if (previous === undefined) delete process.env.USE_COMPACT_STORAGE;
       else process.env.USE_COMPACT_STORAGE = previous;
     });

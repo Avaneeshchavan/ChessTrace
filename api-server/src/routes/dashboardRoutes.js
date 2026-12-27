@@ -1,11 +1,15 @@
 const express = require('express');
 const { calculateStreak } = require('../utils/streak');
 const prisma = require('../db');
+const { rateLimit } = require('../middleware/rateLimit');
 const { authMiddleware } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
 router.use(authMiddleware);
+const writeLimit = rateLimit('writes', req => req.user.id);
+router.use((req, res, next) => ['POST', 'PATCH', 'DELETE'].includes(req.method)
+  ? writeLimit(req, res, next) : next());
 
 router.get('/summary', async (req, res) => {
   try {

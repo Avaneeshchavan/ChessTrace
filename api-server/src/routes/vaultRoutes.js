@@ -1,5 +1,6 @@
 const express = require('express');
 const prisma = require('../db');
+const { rateLimit } = require('../middleware/rateLimit');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const {
   attemptTolerance, legalAttempt, savedSolution, weeklyRates, MAX_ATTEMPT_MILLIS, MAX_EVAL_LOSS,
@@ -8,6 +9,9 @@ const {
 const router = express.Router();
 
 router.use(authMiddleware);
+const writeLimit = rateLimit('writes', req => req.user.id);
+router.use((req, res, next) => ['POST', 'PATCH', 'DELETE'].includes(req.method)
+  ? writeLimit(req, res, next) : next());
 
 function cleanTags(tags) {
   if (!Array.isArray(tags) || tags.length > 12
